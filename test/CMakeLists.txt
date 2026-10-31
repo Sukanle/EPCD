@@ -1,0 +1,20 @@
+find_package(Catch2 3 CONFIG REQUIRED)
+include(Catch)
+
+function(epcd_add_test name)
+    add_executable(${name} ${CMAKE_CURRENT_SOURCE_DIR}/${name}.cpp)
+    target_link_libraries(${name} PRIVATE EPCD::Core Catch2::Catch2WithMain ${ARGN})
+    set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    catch_discover_tests(${name} WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+endfunction()
+
+epcd_add_test(domain_test)
+epcd_add_test(error_code_test)
+epcd_add_test(condition_test)
+epcd_add_test(static_domain_test)
+epcd_add_test(provider_test)
+
+if(TARGET EPCD::ABIX)
+    epcd_add_test(abix_error_category_test EPCD::ABIX)
+    epcd_add_test(category_registry_test EPCD::ABIX)
+endif()

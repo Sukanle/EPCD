@@ -1,0 +1,174 @@
+# EPCD
+
+EPCD (Error Plugins and Cross DLL) is the SKL error-identity layer. It keeps error
+identity independent of plugin load state and leaves error behavior and
+presentation to optional providers.
+
+The repository currently implements **Phase 1 (core value types)** and
+**Phase 2 (static domains and the ABIX error-category provider)**. Core is
+header-only and has no ABIX, SICU or standard-library dependency. `EPCD::ABIX`
+adds the optional ABIX Interface projection.
+
+## Current API
+
+| Header | Contents |
+| --- | --- |
+| `SKL/EPCD/Core/Domain.h` | `DomainId`, `ErrorValue`, owner masks, `DomainDescriptor` |
+| `SKL/EPCD/Core/ErrorCode.h` | `ErrorCode`, `make_error_code`, canonical success |
+| `SKL/EPCD/Core/Condition.h` | `GenericCondition`, `ErrorCondition`, `make_condition` |
+| `SKL/EPCD/Core/StaticDomain.h` | `StaticErrorInfo`, `StaticDomainDescriptor`, `EPCD_DEFINE_STATIC_DOMAIN` |
+| `SKL/EPCD/Core/CoreErrors.h` | EPCD's own `CoreError` table |
+| `SKL/EPCD/Provider/ErrorCategory.h` | ABI-safe provider vtable, `ErrorCategoryRef`, `write_text` |
+| `SKL/EPCD/Provider/StaticCategory.h` | `StaticCategory`, adapting a static table to the provider ABI |
+| `SKL/EPCD/ABIX/ErrorCategory.h` | ABIX `ErrorCategoryTraits`, method table, `ErrorCategoryProxy` |
+| `SKL/EPCD/ABIX/CategoryRegistry.h` | `CategoryRegistry`, `CategoryHandle`, module-bound lifetime |
+| `SKL/EPCD/EPCD.h` | Core/provider umbrella |
+| `SKL/EPCD/ABIX/ABIX.h` | ABIX umbrella |
+
+`EPCD::Core` is always available. `EPCD::ABIX` is an `INTERFACE` target that
+links `ABIX::runtime` and is exported for `find_package(EPCD CONFIG)`.
+
+## Semantics
+
+- `ErrorCode` is a stable `{ DomainId, ErrorValue }` value. It owns no category
+  pointer, string or provider object and remains storable after plugin unload.
+- A canonical success is all-zero. `make_error_code(domain, 0)` discards the
+  domain and returns the canonical success value. `ok()` only inspects the
+  value field, so a stray domain on a zero value cannot become a failure;
+  `is_canonical()` exposes that violation for boundary checks.
+- `DomainId` is a 64-bit mask layout: 4 owner bits, 12 module bits and 48 local
+  bits. `0` is invalid. EPCD owns only its built-ins and reserves the SKL and
+  user masks; SKL modules allocate their own module/local ids inside the SKL
+  mask. EPCD does not maintain a module-ID registry; uniqueness is an SKL-wide
+  convention. The reserved owner kinds are never portable identities.
+- EPCD does not define SKL module error tables. Each SKL module owns its codes,
+  messages and condition mappings; EPCD provides only the identity protocol and
+  the static-domain/provider machinery.
+- `GenericCondition` mirrors the `std::errc` condition set with frozen numeric
+  values. It always belongs to `domain::condition`, which never depends on a
+  provider being loaded.
+- Unknown or foreign conditions classify as `GenericCondition::unknown`; they
+  are never silently treated as "no condition".
+- Cross-domain equivalence (`ErrorCode == ErrorCondition`) is not part of the
+  value types: it requires a category mapping. `ErrorCategoryRef::equivalent`
+  and the ABIX proxy provide it when a provider is available.
+- `DomainDescriptor::interface_hash` is a 64-bit compatibility tag, not ABIX's
+  full 128-bit `InterfaceId`. The ABIX adapter validates the authoritative id
+  and method signatures during binding; a static domain table uses zero.
+
+## Static domains
+
+A static table is immutable, allocation-free and safe to read from any thread:
+
+```cpp
+#define EXAMPLE_ERRORS(X)                                             \
+    X(address_in_use, 1, "Address already in use",                    \
+      ::skl::epcd::GenericCondition::address_in_use)                  \
+    X(timeout, 2, "Operation timed out",                              \
+      ::skl::epcd::GenericCondition::timed_out)
+
+EPCD_DEFINE_STATIC_DOMAIN(ExampleError,
+    ::skl::epcd::make_skl_domain(0x001, 0x0001), "EXAMPLE", EXAMPLE_ERRORS);
+```
+
+The module id and local id are chosen by the owning module; the values above are
+illustrative. EPCD only reserves the SKL mask. This generates `ExampleError`,
+`ExampleError_domain`, and typed `make_error_code` / `default_condition` /
+`message` / `to_string` / `find_error` overloads. The messages are untranslated
+English fallbacks; localized text belongs to SICU. Unknown codes map to
+`unknown`, never to `none`.
+
+## Provider ABI
+
+`ErrorCategoryVTable` is a plain fixed-layout table of function pointers. It
+has no C++ virtual functions, STL types or allocator. The mandatory entries are
+`descriptor`, `name`, `message`, `default_condition` and `equivalent`.
+
+Text is UTF-8 in a caller-owned buffer:
+
+- the return value is the required byte length, excluding the NUL;
+- `capacity` includes the NUL;
+- a null buffer or zero capacity performs a size query only;
+- the copy is truncated safely when the buffer is too small.
+
+`ErrorCategoryRef::bind` validates the vtable size, version, function pointers
+and domain descriptor. An invalid provider fails closed: text queries return 0,
+conditions become `unknown`, equivalence is false. A `StaticCategory` adapts an
+X-macro table to the same ABI with no allocation.
+
+`EPCD::ABIX` turns those five entries into an ABIX Interface method table
+(`ErrorCategoryTraits`). Consumers can bind through an `InterfaceRegistry` or a
+discovered method table; every call is a plain indirect call after binding. The
+provider object, or the module lease that owns it, must outlive the proxy. A
+saved `ErrorCode` never keeps a provider alive.
+
+## Registry and lifecycle
+
+`CategoryRegistry<Capacity>` maps a stable `DomainId` to one active provider.
+Registration is intentionally **not** a hot-update mechanism:
+
+- `add` rejects a duplicate domain; there is no provider-level replace.
+- An error domain belongs to a specific DLL module instance. Replacing an error
+  provider means unloading and reloading the whole DLL.
+- `add_static` registers a process-lifetime domain, such as `CoreError`.
+- `remove` stops future lookups but does not invalidate existing handles.
+- `remove_module` removes every domain owned by one ABIX `ModuleInstanceId`.
+- `acquire` returns a `CategoryHandle`; for a dynamic provider that handle holds
+  a `ModuleLease`, so the DLL cannot be unmapped while a call is in flight.
+- `describe(code, buffer, capacity)` acquires, queries and releases in one call,
+  then falls back to a stable numeric form when no provider is available.
+
+The registry lock is never held while calling provider code or while acquiring a
+lease; the lease acquisition happens after the entry is copied. Module drain is
+owned by ABIX: `begin_unload` → `wait_for_idle`, and a timeout leaves the module
+draining rather than forcing an unmap. 
+
+## ABI layout
+
+The value types are frozen by compile-time assertions:
+
+| Type | Size | Alignment | Fields |
+| --- | --- | --- | --- |
+| `ErrorCode` | 16 | 8 | `domain` at 0, `value` at 8, 4 bytes tail padding |
+| `ErrorCondition` | 16 | 8 | `domain` at 0, `value` at 8, 4 bytes tail padding |
+| `DomainDescriptor` | 24 | 8 | `domain` at 0, `interface_hash` at 8, `version` at 16, `flags` at 20 |
+
+Serialization must write the named fields, not the object representation, so
+tail padding never becomes part of the identity.
+
+## Build
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+Tests require Catch2 3. Install rules are enabled by default when EPCD is the
+top-level project (`EPCD_INSTALL=ON`).
+
+`EPCD::ABIX` is enabled by default. It imports the header-only `ABIX::runtime`
+interface from the `third_party/ABIX` submodule via ABIX's own CMake project in
+runtime-only mode; AMC, DLL variants, tests, benchmarks and `ABIX::ABIX` are not
+built. Initialize the submodule first:
+
+```sh
+git submodule update --init --recursive
+```
+
+Set `EPCD_BUILD_ABIX=OFF` for a Core-only build. An installed `EPCD::ABIX`
+requires `find_package(ABIX COMPONENTS runtime)`; the installed package does not
+embed the third-party ABIX tree.
+
+## Roadmap
+
+Phase 3 is implemented: domain registration, duplicate detection, `CategoryHandle`
+leases and unload-safe in-flight calls. Errors are bound to their DLL and are
+**not** hot-updated: replacing an error provider means unloading and reloading the
+whole DLL, with ABIX responsible for draining in-flight calls. Phase 4 adds
+`std::error_code` / `std::error_condition` adapters, Phase 5 integrates SICU
+translation, and Phase 6 migrates AMC and other SKL modules. 
+
+## License
+
+Apache License 2.0. See [`LICENSE`](LICENSE).
