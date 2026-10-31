@@ -26,9 +26,10 @@ endif()
 option(EPCD_BUILD_TESTS "Build the EPCD core test suite" ${EPCD_IS_TOP_LEVEL})
 option(EPCD_INSTALL "Generate EPCD install rules" ${EPCD_IS_TOP_LEVEL})
 option(EPCD_BUILD_INTERFACE "Build the ABIX Interface adapter target" ON)
-set(EPCD_ABIX_DIR
-    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ABIX"
-    CACHE PATH "ABIX source tree used for the runtime interface")
+set(EPCD_ABIX_REPOSITORY
+    "git@github.com:sukanle/ABIX.git"
+    CACHE STRING "ABIX Git repository fetched when find_package(ABIX) fails")
+set(EPCD_ABIX_TAG "v0.2.3" CACHE STRING "ABIX Git tag or commit to fetch")
 
 # EPCD::Core is the ABIX-free identity and provider implementation. Templates
 # and constexpr values stay in include/; non-template implementations live in src/.
@@ -47,32 +48,58 @@ target_include_directories(
 
 set(EPCD_WITH_INTERFACE OFF)
 if(EPCD_BUILD_INTERFACE)
-    # Use ABIX's own CMake project through the third_party submodule. Runtime-only
-    # configuration imports the header-only ABIX::runtime interface (plus MICS),
-    # not AMC, DLL variants, tests, benchmarks or the aggregate ABIX::ABIX target.
+    # Prefer an installed ABIX package. When it is absent, FetchContent clones
+    # the ABIX repository over SSH and builds only its header-only runtime.
     if(NOT TARGET ABIX::runtime)
-        if(NOT EXISTS "${EPCD_ABIX_DIR}/CMakeLists.txt")
-            message(FATAL_ERROR
-                "ABIX submodule is missing at '${EPCD_ABIX_DIR}'. "
-                "Run: git submodule update --init --recursive")
-        endif()
-        if(NOT EXISTS "${EPCD_ABIX_DIR}/MICS/CMakeLists.txt")
-            message(FATAL_ERROR
-                "ABIX MICS submodule is missing at '${EPCD_ABIX_DIR}/MICS'. "
-                "Run: git submodule update --init --recursive")
-        endif()
+        find_package(ABIX CONFIG QUIET COMPONENTS runtime)
+    endif()
+
+    if(NOT TARGET ABIX::runtime)
+        include(FetchContent)
+        message(STATUS "ABIX package not found; fetching ${EPCD_ABIX_REPOSITORY} (${EPCD_ABIX_TAG})")
         set(ABIX_BUILD_RUNTIME_ONLY
             ON
             CACHE BOOL "Build only the header-only ABIX runtime" FORCE)
         set(ABIX_INSTALL OFF CACHE BOOL "Do not generate ABIX install rules" FORCE)
-        add_subdirectory(
-            "${EPCD_ABIX_DIR}"
-            "${CMAKE_CURRENT_BINARY_DIR}/third_party/ABIX"
-            EXCLUDE_FROM_ALL)
+        FetchContent_Declare(
+            abix
+            GIT_REPOSITORY "${EPCD_ABIX_REPOSITORY}"
+            GIT_TAG "${EPCD_ABIX_TAG}"
+            GIT_SHALLOW TRUE
+            GIT_PROGRESS TRUE
+            GIT_SUBMODULES_RECURSE TRUE)
+        FetchContent_MakeAvailable(abix)
     endif()
 
     if(NOT TARGET ABIX::runtime)
-        message(FATAL_ERROR "ABIX::runtime interface target was not provided by ${EPCD_ABIX_DIR}")
+        message(FATAL_ERROR
+            "ABIX::runtime was not provided. Install ABIX with its CMake package, "
+            "check SSH access to GitHub, or override EPCD_ABIX_REPOSITORY.")
+    endif()
+
+    # ABIX is header-only at runtime. Collect the build-tree include roots from
+    # ABIX::runtime and MICS::MICS; EPCDConfig adds the installed ABIX package.
+    set(_epcd_abix_includes "")
+    foreach(_abix_dependency ABIX::runtime MICS::MICS)
+        if(TARGET ${_abix_dependency})
+            get_target_property(_abix_dep_includes ${_abix_dependency} INTERFACE_INCLUDE_DIRECTORIES)
+            if(_abix_dep_includes)
+                foreach(_abix_include IN LISTS _abix_dep_includes)
+                    if(_abix_include MATCHES "^\\$<BUILD_INTERFACE:(.*)>$")
+                        list(APPEND _epcd_abix_includes "${CMAKE_MATCH_1}")
+                    elseif(_abix_include MATCHES "^\\$<INSTALL_INTERFACE:.*>$")
+                        # The installed ABIX package supplies this path later.
+                    else()
+                        list(APPEND _epcd_abix_includes "${_abix_include}")
+                    endif()
+                endforeach()
+            endif()
+        endif()
+    endforeach()
+    list(REMOVE_DUPLICATES _epcd_abix_includes)
+
+    if(NOT _epcd_abix_includes)
+        message(FATAL_ERROR "Could not determine ABIX/MICS include directories")
     endif()
 
     add_library(epcd_interface STATIC
@@ -84,13 +111,9 @@ if(EPCD_BUILD_INTERFACE)
         POSITION_INDEPENDENT_CODE ON)
     target_compile_features(epcd_interface PUBLIC cxx_std_17)
     target_link_libraries(epcd_interface PUBLIC epcd_core)
-    # ABIX is header-only at runtime. The build tree gets its include roots here;
-    # EPCDConfig adds the installed ABIX::runtime target to the exported package.
-    target_include_directories(
-        epcd_interface
-        PUBLIC $<BUILD_INTERFACE:${EPCD_ABIX_DIR}/include>
-               $<BUILD_INTERFACE:${EPCD_ABIX_DIR}/MICS/include>
-               $<BUILD_INTERFACE:${EPCD_ABIX_DIR}/MICS/HLMD>)
+    foreach(_abix_include IN LISTS _epcd_abix_includes)
+        target_include_directories(epcd_interface PUBLIC $<BUILD_INTERFACE:${_abix_include}>)
+    endforeach()
 
     set(EPCD_WITH_INTERFACE ON)
 endif()

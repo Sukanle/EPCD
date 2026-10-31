@@ -161,18 +161,35 @@ ctest --test-dir build --output-on-failure
 Tests require Catch2 3. Install rules are enabled by default when EPCD is the
 top-level project (`EPCD_INSTALL=ON`).
 
-`EPCD::Interface` is enabled by default. It imports the header-only `ABIX::runtime`
-interface from the `third_party/ABIX` submodule via ABIX's own CMake project in
-runtime-only mode; AMC, DLL variants, tests, benchmarks and `ABIX::ABIX` are not
-built. Initialize the submodule first:
+`EPCD::Interface` is enabled by default. CMake first tries an installed package:
 
-```sh
-git submodule update --init --recursive
+```cmake
+find_package(ABIX CONFIG QUIET COMPONENTS runtime)
 ```
 
-Set `EPCD_BUILD_INTERFACE=OFF` for a Core-only build. An installed `EPCD::Interface`
-requires `find_package(ABIX COMPONENTS runtime)`; the installed package does not
-embed the third-party ABIX tree.
+If ABIX is not installed, `FetchContent` clones the ABIX repository over SSH
+(`git@github.com:sukanle/ABIX.git`, tag `v0.2.3` by default) and adds it in
+runtime-only mode. ABIX's nested MICS submodule is fetched recursively. This
+requires Git, SSH access to both ABIX and MICS on GitHub, and a working SSH key.
+
+Override the source or revision when needed:
+
+```sh
+cmake -S . -B build \
+  -DEPCD_ABIX_REPOSITORY=git@github.com:your/ABIX.git \
+  -DEPCD_ABIX_TAG=main
+```
+
+For an offline/local checkout, point FetchContent at it:
+
+```sh
+cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_ABIX=/path/to/ABIX
+```
+
+AMC, DLL variants, ABIX tests, benchmarks and the aggregate `ABIX::ABIX` target
+are not built. Set `EPCD_BUILD_INTERFACE=OFF` for a Core-only build. An installed
+`EPCD::Interface` requires `find_package(ABIX COMPONENTS runtime)`; the installed
+package does not embed ABIX source.
 
 ## Roadmap
 

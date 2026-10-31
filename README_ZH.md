@@ -179,8 +179,6 @@ remove(domain) → begin_unload → wait_for_idle
 ## 构建
 
 ```sh
-git submodule update --init --recursive
-
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build -j
 ctest --test-dir build --output-on-failure
@@ -193,11 +191,36 @@ ctest --test-dir build --output-on-failure
 - `EPCD::Core`：静态库，不依赖 ABIX，包含 Core/Provider 非模板实现。
 - `EPCD::Interface`：静态库，链接 `EPCD::Core`，是 ABIX Interface 适配层。
 
-`EPCD::Interface` 默认启用。它通过 ABIX 自己的 CMake 工程引入 `third_party/ABIX` 的 header-only `ABIX::runtime`，并设置：
+`EPCD::Interface` 默认启用。CMake 会先尝试查找已安装的 ABIX：
+
+```cmake
+find_package(ABIX CONFIG QUIET COMPONENTS runtime)
+```
+
+如果未找到，则通过 `FetchContent` 使用 SSH 从 GitHub 克隆 ABIX
+（默认 `git@github.com:sukanle/ABIX.git`，tag `v0.2.3`），并以 runtime-only
+模式加入工程。ABIX 的嵌套 MICS 子模块会递归拉取。该流程需要 Git、GitHub SSH
+权限和可用的 SSH key。
+
+需要覆盖来源或版本时：
+
+```sh
+cmake -S . -B build \
+  -DEPCD_ABIX_REPOSITORY=git@github.com:your/ABIX.git \
+  -DEPCD_ABIX_TAG=main
+```
+
+使用本地 ABIX 源码（离线）：
+
+```sh
+cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_ABIX=/path/to/ABIX
+```
+
+ABIX 工程会设置：
 
 - `ABIX_BUILD_RUNTIME_ONLY=ON`
 - `ABIX_INSTALL=OFF`
-- 不构建 AMC、DLL variants、测试、benchmarks 或 `ABIX::ABIX` 聚合目标。
+- 不构建 AMC、DLL variants、ABIX 测试、benchmarks 或 `ABIX::ABIX` 聚合目标。
 
 只构建 Core：
 
@@ -217,7 +240,7 @@ cmake --install build --prefix /path/to/prefix
 find_package(EPCD CONFIG REQUIRED COMPONENTS Interface)
 ```
 
-`EPCDConfig.cmake` 会自动解析 `ABIX::runtime`。安装包不会内嵌 `third_party/ABIX` 源码。
+`EPCDConfig.cmake` 会自动解析 `ABIX::runtime`。安装包不会内嵌 ABIX 源码。
 
 ## 使用示例
 
