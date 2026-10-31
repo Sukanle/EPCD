@@ -1,5 +1,9 @@
 # EPCD
 
+<p align="center">
+  English · <a href="README_ZH.md">中文</a>
+</p>
+
 EPCD (Error Plugins and Cross DLL) is the SKL error-identity layer. It keeps error
 identity independent of plugin load state and leaves error behavior and
 presentation to optional providers.
