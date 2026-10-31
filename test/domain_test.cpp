@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstddef>
+#include <stddef.h>
+
 #include <type_traits>
 
 #include "SKL/EPCD/EPCD.h"

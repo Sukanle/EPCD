@@ -30,16 +30,20 @@ set(EPCD_ABIX_DIR
     "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ABIX"
     CACHE PATH "ABIX source tree used for the runtime interface")
 
-# EPCD::Core is intentionally header-only: the identity protocol must be usable
-# by modules that do not load the ABIX runtime.
-add_library(epcd_core INTERFACE)
+# EPCD::Core is the ABIX-free identity and provider implementation. Templates
+# and constexpr values stay in include/; non-template implementations live in src/.
+add_library(epcd_core STATIC
+    src/SKL/EPCD/Provider/ErrorCategory.cpp
+    src/SKL/EPCD/Provider/StaticCategory.cpp)
 add_library(EPCD::Core ALIAS epcd_core)
-set_target_properties(epcd_core PROPERTIES EXPORT_NAME Core)
-target_compile_features(epcd_core INTERFACE cxx_std_17)
+set_target_properties(epcd_core PROPERTIES
+    EXPORT_NAME Core
+    POSITION_INDEPENDENT_CODE ON)
+target_compile_features(epcd_core PUBLIC cxx_std_17)
 target_include_directories(
     epcd_core
-    INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-              $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+           $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
 set(EPCD_WITH_INTERFACE OFF)
 if(EPCD_BUILD_INTERFACE)
@@ -71,18 +75,22 @@ if(EPCD_BUILD_INTERFACE)
         message(FATAL_ERROR "ABIX::runtime interface target was not provided by ${EPCD_ABIX_DIR}")
     endif()
 
-    add_library(epcd_interface INTERFACE)
+    add_library(epcd_interface STATIC
+        src/SKL/EPCD/Interface/CategoryRegistry.cpp
+        src/SKL/EPCD/Interface/ErrorCategory.cpp)
     add_library(EPCD::Interface ALIAS epcd_interface)
-    target_compile_features(epcd_interface INTERFACE cxx_std_17)
-    target_link_libraries(epcd_interface INTERFACE epcd_core ABIX::runtime)
-
-    # The build-tree ABIX::runtime target is not part of EPCD's install export
-    # set, so export a small package target instead. EPCDConfig appends the
-    # ABIX::runtime dependency after finding the installed ABIX package.
-    add_library(epcd_interface_package INTERFACE)
-    set_target_properties(epcd_interface_package PROPERTIES EXPORT_NAME Interface)
-    target_compile_features(epcd_interface_package INTERFACE cxx_std_17)
-    target_link_libraries(epcd_interface_package INTERFACE epcd_core)
+    set_target_properties(epcd_interface PROPERTIES
+        EXPORT_NAME Interface
+        POSITION_INDEPENDENT_CODE ON)
+    target_compile_features(epcd_interface PUBLIC cxx_std_17)
+    target_link_libraries(epcd_interface PUBLIC epcd_core)
+    # ABIX is header-only at runtime. The build tree gets its include roots here;
+    # EPCDConfig adds the installed ABIX::runtime target to the exported package.
+    target_include_directories(
+        epcd_interface
+        PUBLIC $<BUILD_INTERFACE:${EPCD_ABIX_DIR}/include>
+               $<BUILD_INTERFACE:${EPCD_ABIX_DIR}/MICS/include>
+               $<BUILD_INTERFACE:${EPCD_ABIX_DIR}/MICS/HLMD>)
 
     set(EPCD_WITH_INTERFACE ON)
 endif()
@@ -94,9 +102,19 @@ endif()
 
 if(EPCD_INSTALL)
     install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-    install(TARGETS epcd_core EXPORT EPCDTargets)
+    install(
+        TARGETS epcd_core
+        EXPORT EPCDTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     if(EPCD_WITH_INTERFACE)
-        install(TARGETS epcd_interface_package EXPORT EPCDTargets)
+        install(
+            TARGETS epcd_interface
+            EXPORT EPCDTargets
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()
 
     write_basic_package_version_file(

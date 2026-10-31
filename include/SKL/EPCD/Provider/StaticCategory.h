@@ -25,65 +25,6 @@
 
 namespace skl::epcd {
 
-namespace detail {
-
-[[nodiscard]] inline const StaticDomainDescriptor *static_domain(const void *self) noexcept {
-    return static_cast<const StaticDomainDescriptor *>(self);
-}
-
-inline void static_category_descriptor(const void *self, DomainDescriptor *out) noexcept {
-    if (out == nullptr) return;
-    const StaticDomainDescriptor *domain = static_domain(self);
-    *out = domain != nullptr ? domain->descriptor : DomainDescriptor{};
-}
-
-inline std::uint32_t static_category_name(const void *self, char *buffer, std::uint32_t capacity) noexcept {
-    const StaticDomainDescriptor *domain = static_domain(self);
-    return write_text(domain != nullptr ? domain->name : nullptr, buffer, capacity);
-}
-
-inline std::uint32_t static_category_message(
-    const void *self, ErrorValue value, char *buffer, std::uint32_t capacity) noexcept {
-    const StaticDomainDescriptor *domain = static_domain(self);
-    return write_text(domain != nullptr ? message(*domain, value) : nullptr, buffer, capacity);
-}
-
-inline bool static_category_default_condition(
-    const void *self, ErrorValue value, DomainId *condition_domain, ErrorValue *condition_value) noexcept {
-    const StaticDomainDescriptor *domain = static_domain(self);
-    if (domain == nullptr) return false;
-
-    const StaticErrorInfo *info = find_error(*domain, value);
-    if (info == nullptr) return false;
-
-    const ErrorCondition condition = make_condition(info->condition);
-    if (condition_domain != nullptr) *condition_domain = condition.domain;
-    if (condition_value != nullptr) *condition_value = condition.value;
-    return true;
-}
-
-inline bool static_category_equivalent(
-    const void *self, ErrorValue value, DomainId condition_domain, ErrorValue condition_value) noexcept {
-    const StaticDomainDescriptor *domain = static_domain(self);
-    if (domain == nullptr) return false;
-
-    const StaticErrorInfo *info = find_error(*domain, value);
-    if (info == nullptr) return false;
-    return make_condition(info->condition) == ErrorCondition{condition_domain, condition_value};
-}
-
-}   // namespace detail
-
-inline constexpr ErrorCategoryVTable static_category_vtable{
-    sizeof(ErrorCategoryVTable),
-    error_category_provider_version,
-    &detail::static_category_descriptor,
-    &detail::static_category_name,
-    &detail::static_category_message,
-    &detail::static_category_default_condition,
-    &detail::static_category_equivalent,
-};
-
 class StaticCategory final {
 public:
     // The descriptor must have static storage duration: the provider keeps a
@@ -91,11 +32,8 @@ public:
     explicit constexpr StaticCategory(const StaticDomainDescriptor &domain) noexcept
         : _domain(&domain) {}
 
-    [[nodiscard]] constexpr ErrorCategoryProvider provider() const noexcept {
-        return ErrorCategoryProvider{&static_category_vtable, _domain};
-    }
-
-    [[nodiscard]] ErrorCategoryRef ref() const noexcept { return ErrorCategoryRef{provider()}; }
+    [[nodiscard]] ErrorCategoryProvider provider() const noexcept;
+    [[nodiscard]] ErrorCategoryRef ref() const noexcept;
 
 private:
     const StaticDomainDescriptor *_domain;

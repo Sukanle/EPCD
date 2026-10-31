@@ -16,7 +16,7 @@
 #ifndef SKL_EPCD_CORE_DOMAIN_H
 #define SKL_EPCD_CORE_DOMAIN_H
 
-#include <cstdint>
+#include <stdint.h>
 
 // EPCD core — stable error identity.
 //
@@ -43,8 +43,8 @@
 
 namespace skl::epcd {
 
-using DomainId = std::uint64_t;
-using ErrorValue = std::int32_t;
+using DomainId = uint64_t;
+using ErrorValue = int32_t;
 
 // The only value the protocol assigns to "no domain". It is also the domain
 // component of a canonical success code; it is not an allocatable domain.
@@ -101,13 +101,13 @@ inline constexpr DomainId reserved_begin = reserved_domain_mask;
 
 // Build a domain id inside the SKL mask. The module chooses both the 12-bit
 // module id and the 48-bit local id; EPCD only supplies the mask.
-[[nodiscard]] constexpr DomainId make_skl_domain(std::uint16_t module_id, std::uint64_t local_id) noexcept {
+[[nodiscard]] constexpr DomainId make_skl_domain(uint16_t module_id, uint64_t local_id) noexcept {
     return skl_domain_mask
          | ((static_cast<DomainId>(module_id) & domain_module_max) << domain_module_shift)
          | (local_id & domain_local_mask);
 }
 
-[[nodiscard]] constexpr DomainId make_usr_domain(std::uint16_t module_id, std::uint64_t local_id) noexcept {
+[[nodiscard]] constexpr DomainId make_usr_domain(uint16_t module_id, uint64_t local_id) noexcept {
     return usr_domain_mask
          | ((static_cast<DomainId>(module_id) & domain_module_max) << domain_module_shift)
          | (local_id & domain_local_mask);
@@ -153,13 +153,13 @@ inline constexpr DomainId reserved_begin = reserved_domain_mask;
 //
 // `is_valid()` accepts only the EPCD, SKL and USR owner kinds; reserved or
 // unassigned owner bits are not valid provider descriptors.
-inline constexpr std::uint32_t domain_descriptor_version = 1;
+inline constexpr uint32_t domain_descriptor_version = 1;
 
 struct DomainDescriptor final {
     DomainId domain{};
-    std::uint64_t interface_hash{};
-    std::uint32_t version{};
-    std::uint32_t flags{};
+    uint64_t interface_hash{};
+    uint32_t version{};
+    uint32_t flags{};
 
     [[nodiscard]] constexpr bool is_valid() const noexcept {
         return is_epcd_domain(domain) || is_skl_party_domain(domain) || is_usr_party_domain(domain);

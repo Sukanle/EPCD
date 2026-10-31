@@ -16,10 +16,8 @@
 #ifndef SKL_EPCD_PROVIDER_ERROR_CATEGORY_H
 #define SKL_EPCD_PROVIDER_ERROR_CATEGORY_H
 
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <limits>
+#include <stdint.h>
+
 #include <type_traits>
 
 #include "SKL/EPCD/Core/Condition.h"
@@ -46,12 +44,12 @@
 
 namespace skl::epcd {
 
-inline constexpr std::uint32_t error_category_provider_version = 1;
+inline constexpr uint32_t error_category_provider_version = 1;
 
 using CategoryDescriptorFn = void (*)(const void *self, DomainDescriptor *out) noexcept;
-using CategoryNameFn = std::uint32_t (*)(const void *self, char *buffer, std::uint32_t capacity) noexcept;
-using CategoryMessageFn = std::uint32_t (*)(
-    const void *self, ErrorValue value, char *buffer, std::uint32_t capacity) noexcept;
+using CategoryNameFn = uint32_t (*)(const void *self, char *buffer, uint32_t capacity) noexcept;
+using CategoryMessageFn = uint32_t (*)(
+    const void *self, ErrorValue value, char *buffer, uint32_t capacity) noexcept;
 using CategoryDefaultConditionFn = bool (*)(
     const void *self, ErrorValue value, DomainId *condition_domain, ErrorValue *condition_value) noexcept;
 using CategoryEquivalentFn = bool (*)(
@@ -60,8 +58,8 @@ using CategoryEquivalentFn = bool (*)(
 struct ErrorCategoryVTable final {
     // `size` lets a newer provider extend the table after these fields without
     // breaking an older consumer. `version` is the contract version above.
-    std::uint32_t size{};
-    std::uint32_t version{};
+    uint32_t size{};
+    uint32_t version{};
 
     CategoryDescriptorFn descriptor{};
     CategoryNameFn name{};
@@ -78,22 +76,7 @@ struct ErrorCategoryProvider final {
 // Copies `text` into a caller-owned UTF-8 buffer and returns the full length.
 // Capacity counts the terminating NUL. This is the only text-writing helper a
 // provider needs; it performs no allocation.
-[[nodiscard]] inline std::uint32_t write_text(const char *text, char *buffer, std::uint32_t capacity) noexcept {
-    if (text == nullptr) text = "";
-
-    const std::size_t length = std::strlen(text);
-    const std::uint32_t required = length > std::numeric_limits<std::uint32_t>::max()
-                                     ? std::numeric_limits<std::uint32_t>::max()
-                                     : static_cast<std::uint32_t>(length);
-
-    if (buffer != nullptr && capacity > 0) {
-        const std::size_t writable =
-            length < static_cast<std::size_t>(capacity - 1) ? length : static_cast<std::size_t>(capacity - 1);
-        if (writable > 0) std::memcpy(buffer, text, writable);
-        buffer[writable] = '\0';
-    }
-    return required;
-}
+[[nodiscard]] uint32_t write_text(const char *text, char *buffer, uint32_t capacity) noexcept;
 
 // Non-owning, validated handle to one provider. Binding checks the vtable
 // version, size, required entries and the domain descriptor. An invalid handle
@@ -103,71 +86,25 @@ class ErrorCategoryRef final {
 public:
     constexpr ErrorCategoryRef() noexcept = default;
 
-    explicit ErrorCategoryRef(const ErrorCategoryProvider &provider) noexcept { (void)bind(provider); }
+    explicit ErrorCategoryRef(const ErrorCategoryProvider &provider) noexcept;
 
-    bool bind(const ErrorCategoryProvider &provider) noexcept {
-        _provider = {};
-        _descriptor = {};
-        _valid = false;
-
-        const ErrorCategoryVTable *vtable = provider.vtable;
-        if (vtable == nullptr || provider.self == nullptr) return false;
-        if (vtable->size < sizeof(ErrorCategoryVTable) || vtable->version != error_category_provider_version)
-            return false;
-        if (vtable->descriptor == nullptr
-            || vtable->name == nullptr
-            || vtable->message == nullptr
-            || vtable->default_condition == nullptr
-            || vtable->equivalent == nullptr)
-            return false;
-
-        DomainDescriptor descriptor{};
-        vtable->descriptor(provider.self, &descriptor);
-        if (!descriptor.is_valid()) return false;
-
-        _provider = provider;
-        _descriptor = descriptor;
-        _valid = true;
-        return true;
-    }
+    bool bind(const ErrorCategoryProvider &provider) noexcept;
 
     [[nodiscard]] bool valid() const noexcept { return _valid; }
     [[nodiscard]] const DomainDescriptor &descriptor() const noexcept { return _descriptor; }
     [[nodiscard]] DomainId domain_id() const noexcept { return _descriptor.domain; }
 
-    [[nodiscard]] std::uint32_t name(char *buffer, std::uint32_t capacity) const noexcept {
-        if (!_valid) return 0;
-        return _provider.vtable->name(_provider.self, buffer, capacity);
-    }
-
-    [[nodiscard]] std::uint32_t message(ErrorValue value, char *buffer, std::uint32_t capacity) const noexcept {
-        if (!_valid) return 0;
-        return _provider.vtable->message(_provider.self, value, buffer, capacity);
-    }
+    [[nodiscard]] uint32_t name(char *buffer, uint32_t capacity) const noexcept;
+    [[nodiscard]] uint32_t message(ErrorValue value, char *buffer, uint32_t capacity) const noexcept;
 
     // Returns the provider's mapping, or the generic `unknown` condition when it
     // has no mapping for this value. A missing mapping is never `none`.
-    [[nodiscard]] ErrorCondition default_condition(ErrorValue value) const noexcept {
-        if (!_valid) return make_condition(GenericCondition::unknown);
-
-        DomainId condition_domain = invalid_domain;
-        ErrorValue condition_value = 0;
-        if (!_provider.vtable->default_condition(_provider.self, value, &condition_domain, &condition_value))
-            return make_condition(GenericCondition::unknown);
-        return ErrorCondition{condition_domain, condition_value};
-    }
-
-    [[nodiscard]] bool equivalent(ErrorValue value, ErrorCondition condition) const noexcept {
-        if (!_valid) return false;
-        return _provider.vtable->equivalent(_provider.self, value, condition.domain, condition.value);
-    }
+    [[nodiscard]] ErrorCondition default_condition(ErrorValue value) const noexcept;
+    [[nodiscard]] bool equivalent(ErrorValue value, ErrorCondition condition) const noexcept;
 
     // Convenience for a code that belongs to this category. A code from another
     // domain, a success code or an invalid handle yields 0 and writes nothing.
-    [[nodiscard]] std::uint32_t describe(ErrorCode code, char *buffer, std::uint32_t capacity) const noexcept {
-        if (!_valid || code.ok() || code.domain != _descriptor.domain) return 0;
-        return message(code.value, buffer, capacity);
-    }
+    [[nodiscard]] uint32_t describe(ErrorCode code, char *buffer, uint32_t capacity) const noexcept;
 
 private:
     ErrorCategoryProvider _provider{};

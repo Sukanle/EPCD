@@ -1,6 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstring>
 #include <string>
 
 #include "SKL/EPCD/EPCD.h"
@@ -97,6 +96,10 @@ TEST_CASE("describe rejects success, foreign domains and unknown codes", "[provi
 }
 
 TEST_CASE("invalid or malformed providers fail closed", "[provider]") {
+    const StaticCategory category{TestError_domain};
+    const ErrorCategoryProvider valid = category.provider();
+    const ErrorCategoryVTable static_category_vtable = *valid.vtable;
+
     const ErrorCategoryRef empty{ErrorCategoryProvider{}};
     REQUIRE_FALSE(empty.valid());
     REQUIRE(empty.domain_id() == invalid_domain);

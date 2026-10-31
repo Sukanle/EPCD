@@ -5,9 +5,10 @@ identity independent of plugin load state and leaves error behavior and
 presentation to optional providers.
 
 The repository currently implements **Phase 1 (core value types)** and
-**Phase 2 (static domains and the ABIX error-category provider)**. Core is
-header-only and has no ABIX, SICU or standard-library dependency. `EPCD::Interface`
-adds the optional ABIX Interface adapter.
+**Phase 2 (static domains and the ABIX error-category provider)**. `EPCD::Core`
+is a small static library with no ABIX, SICU or standard-library dependency;
+templates and constexpr values stay in headers. `EPCD::Interface` is the
+optional ABIX Interface adapter, also a static library.
 
 ## Current API
 
@@ -25,8 +26,17 @@ adds the optional ABIX Interface adapter.
 | `SKL/EPCD/EPCD.h` | Core/provider umbrella |
 | `SKL/EPCD/Interface/Interface.h` | ABIX Interface adapter umbrella |
 
-`EPCD::Core` is always available. `EPCD::Interface` is an `INTERFACE` target that
-links `ABIX::runtime` and is exported for `find_package(EPCD CONFIG)`.
+`EPCD::Core` is always available. `EPCD::Interface` is a `STATIC` target that
+links `EPCD::Core` and uses ABIX headers; both are exported for
+`find_package(EPCD CONFIG)`.
+
+Source layout:
+
+| Path | Contents |
+| --- | --- |
+| `include/SKL/EPCD/` | Public headers, templates and constexpr values |
+| `src/SKL/EPCD/Provider/` | Non-template provider implementation |
+| `src/SKL/EPCD/Interface/` | Non-template ABIX Interface adapter implementation |
 
 ## Semantics
 

@@ -16,7 +16,7 @@
 #ifndef SKL_EPCD_INTERFACE_ERROR_CATEGORY_H
 #define SKL_EPCD_INTERFACE_ERROR_CATEGORY_H
 
-#include <cstdint>
+#include <stdint.h>
 
 #include "SKL/ABIX/Interface/Proxy.h"
 #include "SKL/ABIX/Model/ABI.h"
@@ -65,14 +65,14 @@ struct ErrorCategoryTraits final {
 
     static constexpr ::skl::abix::poly::InterfaceId id =
         ::skl::abix::poly::interface_id("EPCD.ErrorCategory", 1, signatures);
-    static constexpr std::uint32_t version = 1;
+    static constexpr uint32_t version = 1;
 
     struct alignas(8) Slots {
-        std::uint32_t descriptor;
-        std::uint32_t name;
-        std::uint32_t message;
-        std::uint32_t default_condition;
-        std::uint32_t equivalent;
+        uint32_t descriptor;
+        uint32_t name;
+        uint32_t message;
+        uint32_t default_condition;
+        uint32_t equivalent;
     };
 
     alignas(8) static constexpr Slots slots = ::skl::mics::util::make_iota<Slots, signatures.size(), 0>();
@@ -80,80 +80,12 @@ struct ErrorCategoryTraits final {
 
 static_assert(ErrorCategoryTraits::signatures.size() == 5, "the provider contract has five methods");
 
-namespace detail {
+inline constexpr uint32_t error_category_method_count = 5;
 
-[[nodiscard]] inline const ErrorCategoryProvider *category_provider(const void *self) noexcept {
-    return static_cast<const ErrorCategoryProvider *>(self);
-}
+[[nodiscard]] const ::skl::abix::poly::InterfaceMethod *error_category_methods() noexcept;
 
-inline void abix_category_descriptor(const void *self, DomainDescriptor *out) noexcept {
-    if (out == nullptr) return;
-    *out = DomainDescriptor{};
-
-    const ErrorCategoryProvider *provider = category_provider(self);
-    if (provider == nullptr || provider->vtable == nullptr || provider->vtable->descriptor == nullptr) return;
-    provider->vtable->descriptor(provider->self, out);
-}
-
-inline std::uint32_t abix_category_name(const void *self, char *buffer, std::uint32_t capacity) noexcept {
-    const ErrorCategoryProvider *provider = category_provider(self);
-    if (provider == nullptr || provider->vtable == nullptr || provider->vtable->name == nullptr) return 0;
-    return provider->vtable->name(provider->self, buffer, capacity);
-}
-
-inline std::uint32_t abix_category_message(
-    const void *self, ErrorValue value, char *buffer, std::uint32_t capacity) noexcept {
-    const ErrorCategoryProvider *provider = category_provider(self);
-    if (provider == nullptr || provider->vtable == nullptr || provider->vtable->message == nullptr) return 0;
-    return provider->vtable->message(provider->self, value, buffer, capacity);
-}
-
-inline bool abix_category_default_condition(
-    const void *self, ErrorValue value, DomainId *condition_domain, ErrorValue *condition_value) noexcept {
-    const ErrorCategoryProvider *provider = category_provider(self);
-    if (provider == nullptr || provider->vtable == nullptr || provider->vtable->default_condition == nullptr)
-        return false;
-    return provider->vtable->default_condition(provider->self, value, condition_domain, condition_value);
-}
-
-inline bool abix_category_equivalent(
-    const void *self, ErrorValue value, DomainId condition_domain, ErrorValue condition_value) noexcept {
-    const ErrorCategoryProvider *provider = category_provider(self);
-    if (provider == nullptr || provider->vtable == nullptr || provider->vtable->equivalent == nullptr) return false;
-    return provider->vtable->equivalent(provider->self, value, condition_domain, condition_value);
-}
-
-}   // namespace detail
-
-inline constexpr std::uint32_t error_category_method_count = 5;
-
-inline const ::skl::abix::poly::InterfaceMethod *error_category_methods() noexcept {
-    // Function-local static: the entries call interface_entry(), which is not a
-    // constant expression, so this avoids a cross-TU static-initialization
-    // dependency.
-    static const ::skl::abix::poly::InterfaceMethod methods[error_category_method_count] = {
-        {       ErrorCategoryTraits::signatures[ErrorCategoryTraits::slots.descriptor],
-         ::skl::abix::poly::interface_entry(&detail::abix_category_descriptor),
-         ErrorCategoryTraits::slots.descriptor, 0                                                                 },
-        {             ErrorCategoryTraits::signatures[ErrorCategoryTraits::slots.name],
-         ::skl::abix::poly::interface_entry(&detail::abix_category_name),    ErrorCategoryTraits::slots.name, 0   },
-        {          ErrorCategoryTraits::signatures[ErrorCategoryTraits::slots.message],
-         ::skl::abix::poly::interface_entry(&detail::abix_category_message), ErrorCategoryTraits::slots.message, 0},
-        {ErrorCategoryTraits::signatures[ErrorCategoryTraits::slots.default_condition],
-         ::skl::abix::poly::interface_entry(&detail::abix_category_default_condition),
-         ErrorCategoryTraits::slots.default_condition, 0                                                          },
-        {       ErrorCategoryTraits::signatures[ErrorCategoryTraits::slots.equivalent],
-         ::skl::abix::poly::interface_entry(&detail::abix_category_equivalent),
-         ErrorCategoryTraits::slots.equivalent, 0                                                                 },
-    };
-    return methods;
-}
-
-[[nodiscard]] inline ::skl::abix::poly::InterfaceImplementation make_error_category_implementation(
-    ::skl::abix::model::TypeId concrete_type, std::uint32_t flags = 0) noexcept {
-    return ::skl::abix::poly::InterfaceImplementation{ErrorCategoryTraits::id, concrete_type, error_category_methods(),
-        error_category_method_count, ErrorCategoryTraits::version, flags};
-}
+[[nodiscard]] ::skl::abix::poly::InterfaceImplementation make_error_category_implementation(
+    ::skl::abix::model::TypeId concrete_type, uint32_t flags = 0) noexcept;
 
 class ErrorCategoryProxy final : public ::skl::abix::poly::UniqueInterfaceProxy<ErrorCategoryTraits> {
     using Base = ::skl::abix::poly::UniqueInterfaceProxy<ErrorCategoryTraits>;
@@ -163,64 +95,23 @@ public:
 
     // The provider record must outlive this proxy. A discovered module must keep
     // its lease for the same period; this proxy does not extend it.
-    [[nodiscard]] ::skl::abix::poly::InterfaceStatus bind_provider(const ErrorCategoryProvider &provider) noexcept {
-        if (!ErrorCategoryRef{provider}.valid()) return ::skl::abix::poly::InterfaceStatus::invalid_table;
-        return this->bind_methods(ErrorCategoryTraits::id, ErrorCategoryTraits::version, error_category_methods(),
-            error_category_method_count, const_cast<ErrorCategoryProvider *>(&provider));
-    }
+    [[nodiscard]] ::skl::abix::poly::InterfaceStatus bind_provider(const ErrorCategoryProvider &provider) noexcept;
 
     // The proxy stores the provider address, so binding a temporary would leave
     // a dangling object handle.
     ::skl::abix::poly::InterfaceStatus bind_provider(ErrorCategoryProvider &&) = delete;
 
-    [[nodiscard]] DomainDescriptor descriptor() const noexcept {
-        DomainDescriptor out{};
-        if (!this->valid()) return out;
-        this->template call<void (*)(const void *, DomainDescriptor *)>(ErrorCategoryTraits::slots.descriptor, &out);
-        return out;
-    }
+    [[nodiscard]] DomainDescriptor descriptor() const noexcept;
+    [[nodiscard]] uint32_t name(char *buffer, uint32_t capacity) const noexcept;
+    [[nodiscard]] uint32_t message(ErrorValue value, char *buffer, uint32_t capacity) const noexcept;
 
-    [[nodiscard]] std::uint32_t name(char *buffer, std::uint32_t capacity) const noexcept {
-        if (!this->valid()) return 0;
-        return this->template call<std::uint32_t (*)(const void *, char *, std::uint32_t)>(
-            ErrorCategoryTraits::slots.name, buffer, capacity);
-    }
-
-    [[nodiscard]] std::uint32_t message(ErrorValue value, char *buffer, std::uint32_t capacity) const noexcept {
-        if (!this->valid()) return 0;
-        return this->template call<std::uint32_t (*)(const void *, ErrorValue, char *, std::uint32_t)>(
-            ErrorCategoryTraits::slots.message, value, buffer, capacity);
-    }
-
-    [[nodiscard]] DomainId domain_id() const noexcept { return descriptor().domain; }
-
-    [[nodiscard]] std::uint32_t describe(ErrorCode code, char *buffer, std::uint32_t capacity) const noexcept {
-        if (!this->valid() || code.ok() || code.domain != domain_id()) return 0;
-        return message(code.value, buffer, capacity);
-    }
+    [[nodiscard]] DomainId domain_id() const noexcept;
+    [[nodiscard]] uint32_t describe(ErrorCode code, char *buffer, uint32_t capacity) const noexcept;
 
     [[nodiscard]] bool default_condition(
-        ErrorValue value, DomainId &condition_domain, ErrorValue &condition_value) const noexcept {
-        condition_domain = invalid_domain;
-        condition_value = 0;
-        if (!this->valid()) return false;
-        return this->template call<bool (*)(const void *, ErrorValue, DomainId *, ErrorValue *)>(
-            ErrorCategoryTraits::slots.default_condition, value, &condition_domain, &condition_value);
-    }
-
-    [[nodiscard]] ErrorCondition default_condition(ErrorValue value) const noexcept {
-        DomainId condition_domain = invalid_domain;
-        ErrorValue condition_value = 0;
-        if (!default_condition(value, condition_domain, condition_value))
-            return make_condition(GenericCondition::unknown);
-        return ErrorCondition{condition_domain, condition_value};
-    }
-
-    [[nodiscard]] bool equivalent(ErrorValue value, ErrorCondition condition) const noexcept {
-        if (!this->valid()) return false;
-        return this->template call<bool (*)(const void *, ErrorValue, DomainId, ErrorValue)>(
-            ErrorCategoryTraits::slots.equivalent, value, condition.domain, condition.value);
-    }
+        ErrorValue value, DomainId &condition_domain, ErrorValue &condition_value) const noexcept;
+    [[nodiscard]] ErrorCondition default_condition(ErrorValue value) const noexcept;
+    [[nodiscard]] bool equivalent(ErrorValue value, ErrorCondition condition) const noexcept;
 };
 
 }   // namespace skl::epcd::iface

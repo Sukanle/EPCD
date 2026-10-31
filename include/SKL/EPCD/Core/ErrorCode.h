@@ -16,7 +16,8 @@
 #ifndef SKL_EPCD_CORE_ERROR_CODE_H
 #define SKL_EPCD_CORE_ERROR_CODE_H
 
-#include <cstddef>
+#include <stddef.h>
+
 #include <type_traits>
 
 #include "SKL/EPCD/Core/Domain.h"

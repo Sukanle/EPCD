@@ -16,7 +16,7 @@
 #ifndef SKL_EPCD_CORE_STATIC_DOMAIN_H
 #define SKL_EPCD_CORE_STATIC_DOMAIN_H
 
-#include <cstdint>
+#include <stdint.h>
 
 #include "SKL/EPCD/Core/Condition.h"
 #include "SKL/EPCD/Core/Domain.h"
@@ -60,13 +60,13 @@ struct StaticDomainDescriptor final {
     DomainDescriptor descriptor{};
     const char *name{};
     const StaticErrorInfo *errors{};
-    std::uint32_t error_count{};
+    uint32_t error_count{};
 };
 
 [[nodiscard]] constexpr const StaticErrorInfo *find_error(
     const StaticDomainDescriptor &domain, ErrorValue value) noexcept {
     if (domain.errors == nullptr) return nullptr;
-    for (std::uint32_t i = 0; i < domain.error_count; ++i) {
+    for (uint32_t i = 0; i < domain.error_count; ++i) {
         if (domain.errors[i].value == value) return &domain.errors[i];
     }
     return nullptr;
@@ -115,8 +115,8 @@ struct StaticDomainDescriptor final {
     [[maybe_unused]] inline constexpr ::skl::epcd::StaticDomainDescriptor Type##_domain{                           \
         ::skl::epcd::DomainDescriptor{domain_id, 0, ::skl::epcd::domain_descriptor_version, 0}, \
         domain_name, \
-        Type##_errors, static_cast<std::uint32_t>(sizeof(Type##_errors) / sizeof(Type##_errors[0])) \
-    };          \
+        Type##_errors, static_cast<uint32_t>(sizeof(Type##_errors) / sizeof(Type##_errors[0])) \
+    };               \
                                                                                                                    \
     [[nodiscard]] [[maybe_unused]] constexpr ::skl::epcd::ErrorCode make_error_code(Type value) noexcept {         \
         return ::skl::epcd::make_error_code(                                                                       \

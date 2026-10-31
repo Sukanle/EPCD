@@ -1,7 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
-#include <cstring>
 #include <string>
 #include <thread>
 
@@ -33,11 +32,11 @@ void blocking_descriptor(const void *, skl::epcd::DomainDescriptor *out) noexcep
     *out = skl::epcd::DomainDescriptor{blocking_domain, 0, skl::epcd::domain_descriptor_version, 0};
 }
 
-std::uint32_t blocking_name(const void *, char *buffer, std::uint32_t capacity) noexcept {
+uint32_t blocking_name(const void *, char *buffer, uint32_t capacity) noexcept {
     return skl::epcd::write_text("BLOCKING", buffer, capacity);
 }
 
-std::uint32_t blocking_message(const void *self, skl::epcd::ErrorValue, char *buffer, std::uint32_t capacity) noexcept {
+uint32_t blocking_message(const void *self, skl::epcd::ErrorValue, char *buffer, uint32_t capacity) noexcept {
     auto *state = static_cast<BlockingState *>(const_cast<void *>(self));
     state->entered.store(true, std::memory_order_release);
     while (!state->release.load(std::memory_order_acquire))
@@ -71,7 +70,7 @@ inline const skl::epcd::ErrorCategoryVTable blocking_vtable{
 
 void activate(skl::abix::poly::ModuleControl &control) {
     control.id = skl::abix::poly::next_module_instance_id();
-    control.state.store(static_cast<std::uint32_t>(skl::abix::poly::ModuleState::active));
+    control.state.store(static_cast<uint32_t>(skl::abix::poly::ModuleState::active));
 }
 
 }   // namespace
@@ -203,7 +202,7 @@ TEST_CASE("a lease protects a provider call that is still in flight", "[registry
     REQUIRE(control.leases.load(std::memory_order_acquire) == 1);
 
     char message[32] = {};
-    std::atomic<std::uint32_t> written{0};
+    std::atomic<uint32_t> written{0};
     std::thread worker([&handle, &message, &written] {
         written.store(handle.message(1, message, sizeof(message)), std::memory_order_release);
     });
@@ -242,7 +241,7 @@ TEST_CASE("invalid registrations fail closed", "[registry][validation]") {
 
     skl::abix::poly::ModuleControl inactive;
     activate(inactive);
-    inactive.state.store(static_cast<std::uint32_t>(ModuleState::loading));
+    inactive.state.store(static_cast<uint32_t>(ModuleState::loading));
     REQUIRE(registry.add({category.provider(), &inactive}) == CategoryStatus::unavailable);
 
     const StaticCategory core_category{CoreError_domain};
