@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef SKL_EPCD_ABIX_HPP
-#define SKL_EPCD_ABIX_HPP
+#ifndef SKL_EPCD_INTERFACE_HPP
+#define SKL_EPCD_INTERFACE_HPP
 
-#include "SKL/EPCD/EPCD.h"                    // IWYU pragma: keep
-#include "SKL/EPCD/ABIX/CategoryRegistry.h"   // IWYU pragma: keep
-#include "SKL/EPCD/ABIX/ErrorCategory.h"      // IWYU pragma: keep
+#include "SKL/EPCD/EPCD.h"                         // IWYU pragma: keep
+#include "SKL/EPCD/Interface/CategoryRegistry.h"   // IWYU pragma: keep
+#include "SKL/EPCD/Interface/ErrorCategory.h"      // IWYU pragma: keep
 
-#endif   // SKL_EPCD_ABIX_HPP
+#endif   // SKL_EPCD_INTERFACE_HPP

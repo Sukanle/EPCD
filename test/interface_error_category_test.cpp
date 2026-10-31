@@ -3,7 +3,7 @@
 #include <cstring>
 #include <string>
 
-#include "SKL/EPCD/ABIX/ABIX.h"
+#include "SKL/EPCD/Interface/Interface.h"
 
 namespace {
 
@@ -20,24 +20,24 @@ using namespace skl::epcd;
 using namespace skl::abix::poly;
 
 TEST_CASE("the ABIX interface identity and slot layout are frozen", "[abix][contract]") {
-    STATIC_REQUIRE(abix::ErrorCategoryTraits::version == 1);
-    STATIC_REQUIRE(abix::ErrorCategoryTraits::signatures.size() == 5);
-    STATIC_REQUIRE(abix::ErrorCategoryTraits::slots.descriptor == 0);
-    STATIC_REQUIRE(abix::ErrorCategoryTraits::slots.name == 1);
-    STATIC_REQUIRE(abix::ErrorCategoryTraits::slots.message == 2);
-    STATIC_REQUIRE(abix::ErrorCategoryTraits::slots.default_condition == 3);
-    STATIC_REQUIRE(abix::ErrorCategoryTraits::slots.equivalent == 4);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::version == 1);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::signatures.size() == 5);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::slots.descriptor == 0);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::slots.name == 1);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::slots.message == 2);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::slots.default_condition == 3);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::slots.equivalent == 4);
 
     // A change here changes the cross-module contract identity.
-    STATIC_REQUIRE(abix::ErrorCategoryTraits::id.lo == 0x11CBE37CD6E70C33ULL);
-    STATIC_REQUIRE(abix::ErrorCategoryTraits::id.hi == 0xD70E2858711EF901ULL);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::id.lo == 0x11CBE37CD6E70C33ULL);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::id.hi == 0xD70E2858711EF901ULL);
 }
 
 TEST_CASE("ABIX proxy binds the provider ABI and dispatches every method", "[abix][provider]") {
     const StaticCategory category{TestError_domain};
     const ErrorCategoryProvider provider = category.provider();
 
-    abix::ErrorCategoryProxy proxy;
+    iface::ErrorCategoryProxy proxy;
     REQUIRE(proxy.bind_provider(provider) == InterfaceStatus::ok);
     REQUIRE(proxy.valid());
 
@@ -80,11 +80,11 @@ TEST_CASE("ABIX registry resolution produces the same category behavior", "[abix
     const ErrorCategoryProvider provider = category.provider();
 
     InterfaceRegistry<4> registry;
-    REQUIRE(registry.add(abix::make_error_category_implementation(concrete_type)) == InterfaceStatus::ok);
-    REQUIRE(registry.add(abix::make_error_category_implementation(concrete_type))
+    REQUIRE(registry.add(iface::make_error_category_implementation(concrete_type)) == InterfaceStatus::ok);
+    REQUIRE(registry.add(iface::make_error_category_implementation(concrete_type))
             == InterfaceStatus::duplicate_implementation);
 
-    abix::ErrorCategoryProxy proxy;
+    iface::ErrorCategoryProxy proxy;
     REQUIRE(proxy.bind(registry, const_cast<ErrorCategoryProvider *>(&provider), concrete_type) == InterfaceStatus::ok);
     REQUIRE(proxy.valid());
     REQUIRE(proxy.status() == InterfaceStatus::ok);
@@ -96,7 +96,7 @@ TEST_CASE("ABIX registry resolution produces the same category behavior", "[abix
 }
 
 TEST_CASE("an unbound ABIX proxy fails closed", "[abix][provider]") {
-    abix::ErrorCategoryProxy proxy;
+    iface::ErrorCategoryProxy proxy;
     REQUIRE_FALSE(proxy.valid());
 
     const ErrorCategoryProvider invalid_provider{};

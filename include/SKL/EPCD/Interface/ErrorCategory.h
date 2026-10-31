@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef SKL_EPCD_ABIX_ERROR_CATEGORY_H
-#define SKL_EPCD_ABIX_ERROR_CATEGORY_H
+#ifndef SKL_EPCD_INTERFACE_ERROR_CATEGORY_H
+#define SKL_EPCD_INTERFACE_ERROR_CATEGORY_H
 
 #include <cstdint>
 
@@ -25,7 +25,7 @@
 #include "SKL/EPCD/Core/ErrorCode.h"
 #include "SKL/EPCD/Provider/ErrorCategory.h"
 
-// ABIX Interface projection of the EPCD error-category provider.
+// ABIX Interface adapter for the EPCD error-category provider.
 //
 // The provider ABI is the ErrorCategoryVTable in Provider/ErrorCategory.h. This
 // header binds its entries into an ABIX method table, so a consumer can resolve
@@ -36,7 +36,7 @@
 // not AMC primitive keys. A non-C++ producer must use the same keys and the
 // declarations in Provider/ErrorCategory.h.
 
-namespace skl::epcd::abix {
+namespace skl::epcd::iface {
 
 namespace detail {
 
@@ -223,6 +223,6 @@ public:
     }
 };
 
-}   // namespace skl::epcd::abix
+}   // namespace skl::epcd::iface
 
-#endif   // SKL_EPCD_ABIX_ERROR_CATEGORY_H
+#endif   // SKL_EPCD_INTERFACE_ERROR_CATEGORY_H

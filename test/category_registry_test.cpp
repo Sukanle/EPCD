@@ -5,7 +5,7 @@
 #include <string>
 #include <thread>
 
-#include "SKL/EPCD/ABIX/ABIX.h"
+#include "SKL/EPCD/Interface/Interface.h"
 
 namespace {
 
@@ -77,7 +77,7 @@ void activate(skl::abix::poly::ModuleControl &control) {
 }   // namespace
 
 using namespace skl::epcd;
-using namespace skl::epcd::abix;
+using namespace skl::epcd::iface;
 using skl::abix::poly::begin_unload;
 using skl::abix::poly::ModuleState;
 using skl::abix::poly::wait_for_idle;

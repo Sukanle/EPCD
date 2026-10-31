@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef SKL_EPCD_ABIX_CATEGORY_REGISTRY_H
-#define SKL_EPCD_ABIX_CATEGORY_REGISTRY_H
+#ifndef SKL_EPCD_INTERFACE_CATEGORY_REGISTRY_H
+#define SKL_EPCD_INTERFACE_CATEGORY_REGISTRY_H
 
 #include <cstddef>
 #include <cstdint>
@@ -23,7 +23,7 @@
 #include <utility>
 
 #include "SKL/ABIX/Interface/Lease.h"
-#include "SKL/EPCD/ABIX/ErrorCategory.h"
+#include "SKL/EPCD/Interface/ErrorCategory.h"
 #include "SKL/EPCD/Core/StaticDomain.h"
 #include "SKL/EPCD/Provider/StaticCategory.h"
 
@@ -45,7 +45,7 @@
 // loader must keep the ModuleControl alive until ABIX reports idle; EPCD does not
 // own it.
 
-namespace skl::epcd::abix {
+namespace skl::epcd::iface {
 
 enum class CategoryStatus : std::uint32_t {
     ok = 0,
@@ -389,6 +389,6 @@ private:
     std::uint64_t _next_instance_id = 0;
 };
 
-}   // namespace skl::epcd::abix
+}   // namespace skl::epcd::iface
 
-#endif   // SKL_EPCD_ABIX_CATEGORY_REGISTRY_H
+#endif   // SKL_EPCD_INTERFACE_CATEGORY_REGISTRY_H

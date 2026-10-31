@@ -6,8 +6,8 @@ presentation to optional providers.
 
 The repository currently implements **Phase 1 (core value types)** and
 **Phase 2 (static domains and the ABIX error-category provider)**. Core is
-header-only and has no ABIX, SICU or standard-library dependency. `EPCD::ABIX`
-adds the optional ABIX Interface projection.
+header-only and has no ABIX, SICU or standard-library dependency. `EPCD::Interface`
+adds the optional ABIX Interface adapter.
 
 ## Current API
 
@@ -20,12 +20,12 @@ adds the optional ABIX Interface projection.
 | `SKL/EPCD/Core/CoreErrors.h` | EPCD's own `CoreError` table |
 | `SKL/EPCD/Provider/ErrorCategory.h` | ABI-safe provider vtable, `ErrorCategoryRef`, `write_text` |
 | `SKL/EPCD/Provider/StaticCategory.h` | `StaticCategory`, adapting a static table to the provider ABI |
-| `SKL/EPCD/ABIX/ErrorCategory.h` | ABIX `ErrorCategoryTraits`, method table, `ErrorCategoryProxy` |
-| `SKL/EPCD/ABIX/CategoryRegistry.h` | `CategoryRegistry`, `CategoryHandle`, module-bound lifetime |
+| `SKL/EPCD/Interface/ErrorCategory.h` | ABIX `ErrorCategoryTraits`, method table, `ErrorCategoryProxy` |
+| `SKL/EPCD/Interface/CategoryRegistry.h` | `CategoryRegistry`, `CategoryHandle`, module-bound lifetime |
 | `SKL/EPCD/EPCD.h` | Core/provider umbrella |
-| `SKL/EPCD/ABIX/ABIX.h` | ABIX umbrella |
+| `SKL/EPCD/Interface/Interface.h` | ABIX Interface adapter umbrella |
 
-`EPCD::Core` is always available. `EPCD::ABIX` is an `INTERFACE` target that
+`EPCD::Core` is always available. `EPCD::Interface` is an `INTERFACE` target that
 links `ABIX::runtime` and is exported for `find_package(EPCD CONFIG)`.
 
 ## Semantics
@@ -96,7 +96,7 @@ and domain descriptor. An invalid provider fails closed: text queries return 0,
 conditions become `unknown`, equivalence is false. A `StaticCategory` adapts an
 X-macro table to the same ABI with no allocation.
 
-`EPCD::ABIX` turns those five entries into an ABIX Interface method table
+`EPCD::Interface` turns those five entries into an ABIX Interface method table
 (`ErrorCategoryTraits`). Consumers can bind through an `InterfaceRegistry` or a
 discovered method table; every call is a plain indirect call after binding. The
 provider object, or the module lease that owns it, must outlive the proxy. A
@@ -147,7 +147,7 @@ ctest --test-dir build --output-on-failure
 Tests require Catch2 3. Install rules are enabled by default when EPCD is the
 top-level project (`EPCD_INSTALL=ON`).
 
-`EPCD::ABIX` is enabled by default. It imports the header-only `ABIX::runtime`
+`EPCD::Interface` is enabled by default. It imports the header-only `ABIX::runtime`
 interface from the `third_party/ABIX` submodule via ABIX's own CMake project in
 runtime-only mode; AMC, DLL variants, tests, benchmarks and `ABIX::ABIX` are not
 built. Initialize the submodule first:
@@ -156,7 +156,7 @@ built. Initialize the submodule first:
 git submodule update --init --recursive
 ```
 
-Set `EPCD_BUILD_ABIX=OFF` for a Core-only build. An installed `EPCD::ABIX`
+Set `EPCD_BUILD_INTERFACE=OFF` for a Core-only build. An installed `EPCD::Interface`
 requires `find_package(ABIX COMPONENTS runtime)`; the installed package does not
 embed the third-party ABIX tree.
 

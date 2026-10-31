@@ -3,34 +3,34 @@
 include("${CMAKE_CURRENT_LIST_DIR}/EPCDTargets.cmake")
 
 set(EPCD_Core_FOUND TRUE)
-set(EPCD_ABIX_FOUND FALSE)
+set(EPCD_Interface_FOUND FALSE)
 
-if(@EPCD_WITH_ABIX@)
+if(@EPCD_WITH_INTERFACE@)
     if(TARGET ABIX::runtime)
-        set(EPCD_ABIX_FOUND TRUE)
-    elseif("ABIX" IN_LIST EPCD_FIND_COMPONENTS)
+        set(EPCD_Interface_FOUND TRUE)
+    elseif("Interface" IN_LIST EPCD_FIND_COMPONENTS)
         include(CMakeFindDependencyMacro)
         find_dependency(ABIX CONFIG REQUIRED COMPONENTS runtime)
-        set(EPCD_ABIX_FOUND TRUE)
+        set(EPCD_Interface_FOUND TRUE)
     else()
         # Core-only consumers must not be forced to install ABIX. Resolve the
-        # optional dependency quietly; EPCD::ABIX reports the missing target if
-        # it is used without requesting the ABIX component.
+        # optional dependency quietly; EPCD::Interface reports the missing
+        # target if it is used without requesting the Interface component.
         find_package(ABIX CONFIG QUIET COMPONENTS runtime)
         if(TARGET ABIX::runtime)
-            set(EPCD_ABIX_FOUND TRUE)
+            set(EPCD_Interface_FOUND TRUE)
         endif()
     endif()
 endif()
 
-# EPCDTargets defines EPCD::ABIX without the build-tree ABIX target. Attach the
-# package dependency here, after find_dependency/find_package has resolved it.
-if(@EPCD_WITH_ABIX@ AND TARGET EPCD::ABIX)
-    get_property(_epcd_abix_links TARGET EPCD::ABIX PROPERTY INTERFACE_LINK_LIBRARIES)
-    if(NOT "ABIX::runtime" IN_LIST _epcd_abix_links)
-        set_property(TARGET EPCD::ABIX APPEND PROPERTY INTERFACE_LINK_LIBRARIES ABIX::runtime)
+# EPCDTargets defines EPCD::Interface without the build-tree ABIX target. Attach
+# the package dependency here, after find_dependency/find_package resolved it.
+if(@EPCD_WITH_INTERFACE@ AND TARGET EPCD::Interface)
+    get_property(_epcd_interface_links TARGET EPCD::Interface PROPERTY INTERFACE_LINK_LIBRARIES)
+    if(NOT "ABIX::runtime" IN_LIST _epcd_interface_links)
+        set_property(TARGET EPCD::Interface APPEND PROPERTY INTERFACE_LINK_LIBRARIES ABIX::runtime)
     endif()
-    unset(_epcd_abix_links)
+    unset(_epcd_interface_links)
 endif()
 
 check_required_components(EPCD)

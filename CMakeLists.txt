@@ -25,7 +25,7 @@ endif()
 
 option(EPCD_BUILD_TESTS "Build the EPCD core test suite" ${EPCD_IS_TOP_LEVEL})
 option(EPCD_INSTALL "Generate EPCD install rules" ${EPCD_IS_TOP_LEVEL})
-option(EPCD_BUILD_ABIX "Build the ABIX error-category adapter target" ON)
+option(EPCD_BUILD_INTERFACE "Build the ABIX Interface adapter target" ON)
 set(EPCD_ABIX_DIR
     "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ABIX"
     CACHE PATH "ABIX source tree used for the runtime interface")
@@ -41,8 +41,8 @@ target_include_directories(
     INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
               $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
-set(EPCD_WITH_ABIX OFF)
-if(EPCD_BUILD_ABIX)
+set(EPCD_WITH_INTERFACE OFF)
+if(EPCD_BUILD_INTERFACE)
     # Use ABIX's own CMake project through the third_party submodule. Runtime-only
     # configuration imports the header-only ABIX::runtime interface (plus MICS),
     # not AMC, DLL variants, tests, benchmarks or the aggregate ABIX::ABIX target.
@@ -71,20 +71,20 @@ if(EPCD_BUILD_ABIX)
         message(FATAL_ERROR "ABIX::runtime interface target was not provided by ${EPCD_ABIX_DIR}")
     endif()
 
-    add_library(epcd_abix INTERFACE)
-    add_library(EPCD::ABIX ALIAS epcd_abix)
-    target_compile_features(epcd_abix INTERFACE cxx_std_17)
-    target_link_libraries(epcd_abix INTERFACE epcd_core ABIX::runtime)
+    add_library(epcd_interface INTERFACE)
+    add_library(EPCD::Interface ALIAS epcd_interface)
+    target_compile_features(epcd_interface INTERFACE cxx_std_17)
+    target_link_libraries(epcd_interface INTERFACE epcd_core ABIX::runtime)
 
     # The build-tree ABIX::runtime target is not part of EPCD's install export
     # set, so export a small package target instead. EPCDConfig appends the
     # ABIX::runtime dependency after finding the installed ABIX package.
-    add_library(epcd_abix_package INTERFACE)
-    set_target_properties(epcd_abix_package PROPERTIES EXPORT_NAME ABIX)
-    target_compile_features(epcd_abix_package INTERFACE cxx_std_17)
-    target_link_libraries(epcd_abix_package INTERFACE epcd_core)
+    add_library(epcd_interface_package INTERFACE)
+    set_target_properties(epcd_interface_package PROPERTIES EXPORT_NAME Interface)
+    target_compile_features(epcd_interface_package INTERFACE cxx_std_17)
+    target_link_libraries(epcd_interface_package INTERFACE epcd_core)
 
-    set(EPCD_WITH_ABIX ON)
+    set(EPCD_WITH_INTERFACE ON)
 endif()
 
 if(EPCD_BUILD_TESTS)
@@ -95,8 +95,8 @@ endif()
 if(EPCD_INSTALL)
     install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     install(TARGETS epcd_core EXPORT EPCDTargets)
-    if(EPCD_WITH_ABIX)
-        install(TARGETS epcd_abix_package EXPORT EPCDTargets)
+    if(EPCD_WITH_INTERFACE)
+        install(TARGETS epcd_interface_package EXPORT EPCDTargets)
     endif()
 
     write_basic_package_version_file(
