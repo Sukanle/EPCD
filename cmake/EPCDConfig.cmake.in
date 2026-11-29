@@ -10,13 +10,13 @@ if(@EPCD_WITH_INTERFACE@)
         set(EPCD_Interface_FOUND TRUE)
     elseif("Interface" IN_LIST EPCD_FIND_COMPONENTS)
         include(CMakeFindDependencyMacro)
-        find_dependency(ABIX CONFIG REQUIRED COMPONENTS runtime)
+        find_dependency(ABIX 0.4.0 CONFIG REQUIRED COMPONENTS runtime)
         set(EPCD_Interface_FOUND TRUE)
     else()
         # Core-only consumers must not be forced to install ABIX. Resolve the
         # optional dependency quietly; EPCD::Interface reports the missing
         # target if it is used without requesting the Interface component.
-        find_package(ABIX CONFIG QUIET COMPONENTS runtime)
+        find_package(ABIX 0.4.0 CONFIG QUIET COMPONENTS runtime)
         if(TARGET ABIX::runtime)
             set(EPCD_Interface_FOUND TRUE)
         endif()

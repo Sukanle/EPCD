@@ -27,8 +27,8 @@ TEST_CASE("the ABIX interface identity and slot layout are frozen", "[abix][cont
     STATIC_REQUIRE(iface::ErrorCategoryTraits::slots.equivalent == 4);
 
     // A change here changes the cross-module contract identity.
-    STATIC_REQUIRE(iface::ErrorCategoryTraits::id.lo == 0x11CBE37CD6E70C33ULL);
-    STATIC_REQUIRE(iface::ErrorCategoryTraits::id.hi == 0xD70E2858711EF901ULL);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::id.lo == 0x604479A2F255FE80ULL);
+    STATIC_REQUIRE(iface::ErrorCategoryTraits::id.hi == 0xCF8E85BDBEEC2AFDULL);
 }
 
 TEST_CASE("ABIX proxy binds the provider ABI and dispatches every method", "[abix][provider]") {
@@ -77,7 +77,7 @@ TEST_CASE("ABIX registry resolution produces the same category behavior", "[abix
     const StaticCategory category{TestError_domain};
     const ErrorCategoryProvider provider = category.provider();
 
-    InterfaceRegistry<4> registry;
+    InterfaceCatalog<4> registry;
     REQUIRE(registry.add(iface::make_error_category_implementation(concrete_type)) == InterfaceStatus::ok);
     REQUIRE(registry.add(iface::make_error_category_implementation(concrete_type))
             == InterfaceStatus::duplicate_implementation);

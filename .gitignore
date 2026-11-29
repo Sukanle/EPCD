@@ -1,15 +1,7 @@
 build/
-build-*/
-cmake-build-*/
 compile_commands.json
 .cache/
-*.user
 
-# Snapshot archives are local artifacts.
-/tmp/archive/
-
-# Keep the one-time error-code migration archive in version control.
-!tmp/
-tmp/*
-!tmp/skl-error-migration/
-!tmp/skl-error-migration/**
+# FetchContent dependency checkout: keep the README, ignore its contents.
+dependencies/*
+!dependencies/README.md

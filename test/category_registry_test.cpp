@@ -4,6 +4,7 @@
 #include <string>
 #include <thread>
 
+#include "SKL/ABIX/Runtime/ModuleId.h"
 #include "SKL/EPCD/Interface/Interface.h"
 
 namespace {
@@ -70,7 +71,7 @@ inline const skl::epcd::ErrorCategoryVTable blocking_vtable{
 
 void activate(skl::abix::poly::ModuleControl &control) {
     control.id = skl::abix::poly::next_module_instance_id();
-    control.state.store(static_cast<uint32_t>(skl::abix::poly::ModuleState::active));
+    REQUIRE(skl::abix::poly::activate_module(control));
 }
 
 }   // namespace
@@ -124,7 +125,7 @@ TEST_CASE("remove stops new lookups while existing handles remain safe", "[regis
     CategoryHandle first;
     REQUIRE(registry.acquire(domain::usr_party_begin, first) == CategoryStatus::ok);
     REQUIRE(first.valid());
-    REQUIRE(control.leases.load(std::memory_order_acquire) == 1);
+    REQUIRE(skl::abix::poly::module_lease_count(control) == 1);
     REQUIRE(first.module_instance_id() == control.id);
     REQUIRE(first.instance_id() != 0);
 
@@ -142,7 +143,7 @@ TEST_CASE("remove stops new lookups while existing handles remain safe", "[regis
     REQUIRE(std::string(message) == "Operation timed out");
 
     first = CategoryHandle{};
-    REQUIRE(control.leases.load(std::memory_order_acquire) == 0);
+    REQUIRE(skl::abix::poly::module_lease_count(control) == 0);
 }
 
 TEST_CASE("remove_module removes all domains owned by one module instance", "[registry]") {
@@ -173,7 +174,7 @@ TEST_CASE("a draining module refuses new acquisitions", "[registry][unload]") {
 
     CategoryHandle handle;
     REQUIRE(registry.acquire(domain::usr_party_begin, handle) == CategoryStatus::ok);
-    REQUIRE(control.leases.load(std::memory_order_acquire) == 1);
+    REQUIRE(skl::abix::poly::module_lease_count(control) == 1);
 
     REQUIRE(begin_unload(control));
     REQUIRE_FALSE(wait_for_idle(control));
@@ -199,7 +200,7 @@ TEST_CASE("a lease protects a provider call that is still in flight", "[registry
 
     CategoryHandle handle;
     REQUIRE(registry.acquire(blocking_domain, handle) == CategoryStatus::ok);
-    REQUIRE(control.leases.load(std::memory_order_acquire) == 1);
+    REQUIRE(skl::abix::poly::module_lease_count(control) == 1);
 
     char message[32] = {};
     std::atomic<uint32_t> written{0};
@@ -240,8 +241,7 @@ TEST_CASE("invalid registrations fail closed", "[registry][validation]") {
     REQUIRE(registry.add(mismatch) == CategoryStatus::interface_mismatch);
 
     skl::abix::poly::ModuleControl inactive;
-    activate(inactive);
-    inactive.state.store(static_cast<uint32_t>(ModuleState::loading));
+    inactive.id = skl::abix::poly::next_module_instance_id();
     REQUIRE(registry.add({category.provider(), &inactive}) == CategoryStatus::unavailable);
 
     const StaticCategory core_category{CoreError_domain};

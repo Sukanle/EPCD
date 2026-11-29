@@ -87,7 +87,7 @@ const ::skl::abix::poly::InterfaceMethod *error_category_methods() noexcept {
         error_category_method_count, ErrorCategoryTraits::version, flags};
 }
 
-::skl::abix::poly::InterfaceStatus ErrorCategoryProxy::bind_provider(const ErrorCategoryProvider &provider) noexcept {
+::skl::abix::Status ErrorCategoryProxy::bind_provider(const ErrorCategoryProvider &provider) noexcept {
     if (!ErrorCategoryRef{provider}.valid()) return ::skl::abix::poly::InterfaceStatus::invalid_table;
     return this->bind_methods(ErrorCategoryTraits::id, ErrorCategoryTraits::version, error_category_methods(),
         error_category_method_count, const_cast<ErrorCategoryProvider *>(&provider));

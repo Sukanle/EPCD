@@ -18,6 +18,7 @@
 
 #include <stdint.h>
 
+#include "SKL/ABIX/Error/Status.h"
 #include "SKL/ABIX/Interface/Proxy.h"
 #include "SKL/ABIX/Model/ABI.h"
 #include "SKL/EPCD/Core/Condition.h"
@@ -29,7 +30,7 @@
 //
 // The provider ABI is the ErrorCategoryVTable in Provider/ErrorCategory.h. This
 // header binds its entries into an ABIX method table, so a consumer can resolve
-// an ErrorCategoryProxy through InterfaceRegistry or bind a discovered adapter
+// an ErrorCategoryProxy through InterfaceCatalog or bind a discovered adapter
 // table directly. No C++ vtable and no STL type crosses the boundary.
 //
 // Type keys for pointer parameters are EPCD contract keys (`epcd:...-out`),
@@ -95,11 +96,11 @@ public:
 
     // The provider record must outlive this proxy. A discovered module must keep
     // its lease for the same period; this proxy does not extend it.
-    [[nodiscard]] ::skl::abix::poly::InterfaceStatus bind_provider(const ErrorCategoryProvider &provider) noexcept;
+    [[nodiscard]] ::skl::abix::Status bind_provider(const ErrorCategoryProvider &provider) noexcept;
 
     // The proxy stores the provider address, so binding a temporary would leave
     // a dangling object handle.
-    ::skl::abix::poly::InterfaceStatus bind_provider(ErrorCategoryProvider &&) = delete;
+    ::skl::abix::Status bind_provider(ErrorCategoryProvider &&) = delete;
 
     [[nodiscard]] DomainDescriptor descriptor() const noexcept;
     [[nodiscard]] uint32_t name(char *buffer, uint32_t capacity) const noexcept;

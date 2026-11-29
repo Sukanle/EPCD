@@ -9,6 +9,11 @@ endif()
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
+if(POLICY CMP0097)
+    # An empty GIT_SUBMODULES below means "none": ABIX's submodules are
+    # initialized explicitly after the checkout so their URLs can be rewritten.
+    cmake_policy(SET CMP0097 NEW)
+endif()
 
 if(EPCD_IS_TOP_LEVEL)
     set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -27,9 +32,15 @@ option(EPCD_BUILD_TESTS "Build the EPCD core test suite" ${EPCD_IS_TOP_LEVEL})
 option(EPCD_INSTALL "Generate EPCD install rules" ${EPCD_IS_TOP_LEVEL})
 option(EPCD_BUILD_INTERFACE "Build the ABIX Interface adapter target" ON)
 set(EPCD_ABIX_REPOSITORY
-    "git@github.com:sukanle/ABIX.git"
+    "https://github.com/Sukanle/ABIX.git"
     CACHE STRING "ABIX Git repository fetched when find_package(ABIX) fails")
-set(EPCD_ABIX_TAG "v0.2.3" CACHE STRING "ABIX Git tag or commit to fetch")
+set(EPCD_ABIX_TAG "v0.4.0" CACHE STRING "ABIX Git tag or commit to fetch")
+# Fetched checkouts are cached outside the build tree so cleaning or recreating
+# it does not trigger another clone. The directory is untracked except for its
+# README; delete the checkout (or the whole directory) to refetch.
+set(EPCD_DEPENDENCIES_DIR
+    "${CMAKE_CURRENT_SOURCE_DIR}/dependencies"
+    CACHE PATH "Directory holding FetchContent dependency checkouts")
 
 # EPCD::Core is the ABIX-free identity and provider implementation. Templates
 # and constexpr values stay in include/; non-template implementations live in src/.
@@ -48,37 +59,101 @@ target_include_directories(
 
 set(EPCD_WITH_INTERFACE OFF)
 if(EPCD_BUILD_INTERFACE)
-    # Prefer an installed ABIX package. When it is absent, FetchContent clones
-    # the ABIX repository over SSH and builds only its header-only runtime.
+    # Prefer an installed ABIX package. When it is absent, reuse a cached
+    # checkout from ./dependencies or FetchContent-clone it there. The checkout
+    # is intentionally untracked so clean builds do not download it again.
     if(NOT TARGET ABIX::runtime)
-        find_package(ABIX CONFIG QUIET COMPONENTS runtime)
+        find_package(ABIX 0.4.0 CONFIG QUIET COMPONENTS runtime)
     endif()
 
     if(NOT TARGET ABIX::runtime)
-        include(FetchContent)
-        message(STATUS "ABIX package not found; fetching ${EPCD_ABIX_REPOSITORY} (${EPCD_ABIX_TAG})")
+        find_package(Git QUIET)
+        if(NOT GIT_EXECUTABLE)
+            message(FATAL_ERROR "git is required to fetch ABIX")
+        endif()
+
+        # ABIX is consumed as a runtime-only subproject: no tests, benchmarks,
+        # DLL variants or install rules are generated from the fetched checkout.
+        # Its bundled MICS is added by ABIX itself, so keep MICS build-tree-only.
         set(ABIX_BUILD_RUNTIME_ONLY
             ON
             CACHE BOOL "Build only the header-only ABIX runtime" FORCE)
         set(ABIX_INSTALL OFF CACHE BOOL "Do not generate ABIX install rules" FORCE)
-        FetchContent_Declare(
-            abix
-            GIT_REPOSITORY "${EPCD_ABIX_REPOSITORY}"
-            GIT_TAG "${EPCD_ABIX_TAG}"
-            GIT_SHALLOW TRUE
-            GIT_PROGRESS TRUE
-            GIT_SUBMODULES_RECURSE TRUE)
-        FetchContent_MakeAvailable(abix)
+        set(MICS_INSTALL OFF CACHE BOOL "Do not generate MICS install rules" FORCE)
+        set(MICS_BUILD_TESTS OFF CACHE BOOL "Do not build MICS tests" FORCE)
+
+        if(DEFINED FETCHCONTENT_SOURCE_DIR_ABIX
+           AND NOT "${FETCHCONTENT_SOURCE_DIR_ABIX}" STREQUAL "")
+            set(_epcd_abix_source_dir "${FETCHCONTENT_SOURCE_DIR_ABIX}")
+            message(STATUS "Using ABIX source override ${_epcd_abix_source_dir}")
+        elseif(EXISTS "${EPCD_DEPENDENCIES_DIR}/ABIX/CMakeLists.txt")
+            set(_epcd_abix_source_dir "${EPCD_DEPENDENCIES_DIR}/ABIX")
+            message(STATUS
+                "ABIX package not found; using existing checkout at ${_epcd_abix_source_dir} (delete it to refetch)")
+        else()
+            set(_epcd_abix_source_dir "${EPCD_DEPENDENCIES_DIR}/ABIX")
+            message(STATUS
+                "ABIX package not found; fetching ${EPCD_ABIX_REPOSITORY} (${EPCD_ABIX_TAG}) into ${EPCD_DEPENDENCIES_DIR}")
+            include(FetchContent)
+            # Populate ABIX without its submodules and without adding it yet:
+            # its .gitmodules uses SSH URLs, which fail on machines without
+            # GitHub SSH credentials. The rewritten submodules are initialized
+            # below, then ABIX is added as a subproject.
+            FetchContent_Declare(
+                abix
+                GIT_REPOSITORY "${EPCD_ABIX_REPOSITORY}"
+                GIT_TAG "${EPCD_ABIX_TAG}"
+                GIT_SHALLOW TRUE
+                GIT_SUBMODULES ""
+                GIT_PROGRESS TRUE
+                SOURCE_DIR "${_epcd_abix_source_dir}"
+                SOURCE_SUBDIR "epcd-deferred-subproject")
+            FetchContent_MakeAvailable(abix)
+        endif()
+
+        # Rewrite every SSH submodule URL in .gitmodules to HTTPS in the local
+        # repository config before initializing the submodules. Local source
+        # overrides without a Git checkout have nothing to initialize.
+        if(EXISTS "${_epcd_abix_source_dir}/.gitmodules")
+            execute_process(
+                COMMAND ${GIT_EXECUTABLE} config -f .gitmodules --get-regexp "^submodule\\..*\\.url$"
+                WORKING_DIRECTORY "${_epcd_abix_source_dir}"
+                OUTPUT_VARIABLE _epcd_abix_submodule_urls
+                OUTPUT_STRIP_TRAILING_WHITESPACE)
+            string(REPLACE "\n" ";" _epcd_abix_submodule_urls "${_epcd_abix_submodule_urls}")
+            foreach(_epcd_abix_submodule_url IN LISTS _epcd_abix_submodule_urls)
+                if(_epcd_abix_submodule_url MATCHES
+                   "^submodule\\.([^.]+)\\.url git@github\\.com:(.+)$")
+                    execute_process(
+                        COMMAND ${GIT_EXECUTABLE} config "submodule.${CMAKE_MATCH_1}.url"
+                                "https://github.com/${CMAKE_MATCH_2}"
+                        WORKING_DIRECTORY "${_epcd_abix_source_dir}")
+                endif()
+            endforeach()
+            unset(_epcd_abix_submodule_urls)
+
+            execute_process(
+                COMMAND ${GIT_EXECUTABLE} submodule update --init --recursive
+                WORKING_DIRECTORY "${_epcd_abix_source_dir}"
+                RESULT_VARIABLE _epcd_abix_submodule_result)
+            if(NOT _epcd_abix_submodule_result EQUAL 0)
+                message(FATAL_ERROR
+                    "Failed to initialize the ABIX submodules in ${_epcd_abix_source_dir}")
+            endif()
+        endif()
+
+        add_subdirectory("${_epcd_abix_source_dir}" "${CMAKE_BINARY_DIR}/dependencies/ABIX")
     endif()
 
     if(NOT TARGET ABIX::runtime)
         message(FATAL_ERROR
             "ABIX::runtime was not provided. Install ABIX with its CMake package, "
-            "check SSH access to GitHub, or override EPCD_ABIX_REPOSITORY.")
+            "check GitHub access, or override EPCD_ABIX_REPOSITORY.")
     endif()
 
-    # ABIX is header-only at runtime. Collect the build-tree include roots from
-    # ABIX::runtime and MICS::MICS; EPCDConfig adds the installed ABIX package.
+    # ABIX's contract API is header-only; its runtime libraries arrive through
+    # ABIX::runtime. Collect the build-tree include roots from ABIX::runtime and
+    # MICS::MICS; EPCDConfig adds the installed ABIX package.
     set(_epcd_abix_includes "")
     foreach(_abix_dependency ABIX::runtime MICS::MICS)
         if(TARGET ${_abix_dependency})
@@ -110,7 +185,7 @@ if(EPCD_BUILD_INTERFACE)
         EXPORT_NAME Interface
         POSITION_INDEPENDENT_CODE ON)
     target_compile_features(epcd_interface PUBLIC cxx_std_17)
-    target_link_libraries(epcd_interface PUBLIC epcd_core)
+    target_link_libraries(epcd_interface PUBLIC epcd_core $<BUILD_INTERFACE:ABIX::runtime>)
     foreach(_abix_include IN LISTS _epcd_abix_includes)
         target_include_directories(epcd_interface PUBLIC $<BUILD_INTERFACE:${_abix_include}>)
     endforeach()
