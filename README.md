@@ -111,7 +111,7 @@ conditions become `unknown`, equivalence is false. A `StaticCategory` adapts an
 X-macro table to the same ABI with no allocation.
 
 `EPCD::Interface` turns those five entries into an ABIX Interface method table
-(`ErrorCategoryTraits`). Consumers can bind through an `InterfaceRegistry` or a
+(`ErrorCategoryTraits`). Consumers can bind through an `InterfaceCatalog` or a
 discovered method table; every call is a plain indirect call after binding. The
 provider object, or the module lease that owns it, must outlive the proxy. A
 saved `ErrorCode` never keeps a provider alive.
@@ -164,23 +164,28 @@ top-level project (`EPCD_INSTALL=ON`).
 `EPCD::Interface` is enabled by default. CMake first tries an installed package:
 
 ```cmake
-find_package(ABIX CONFIG QUIET COMPONENTS runtime)
+find_package(ABIX 0.4.0 CONFIG QUIET COMPONENTS runtime)
 ```
 
-If ABIX is not installed, `FetchContent` clones the ABIX repository over SSH
-(`git@github.com:sukanle/ABIX.git`, tag `v0.2.3` by default) and adds it in
-runtime-only mode. ABIX's nested MICS submodule is fetched recursively. This
-requires Git, SSH access to both ABIX and MICS on GitHub, and a working SSH key.
+If ABIX is not installed, `FetchContent` clones the ABIX repository
+(`https://github.com/Sukanle/ABIX.git`, tag `v0.4.0` by default) into
+`dependencies/ABIX` and adds it in runtime-only mode. ABIX's nested MICS
+submodule is initialized as well; SSH submodule URLs are rewritten to HTTPS
+first. The checkout is cached outside the build tree, reused on subsequent
+configures, and excluded from Git. Delete `dependencies/ABIX` (or the whole
+directory) to refetch. This requires Git and network access to GitHub.
 
-Override the source or revision when needed:
+Override the source, revision or cache location when needed:
 
 ```sh
 cmake -S . -B build \
-  -DEPCD_ABIX_REPOSITORY=git@github.com:your/ABIX.git \
-  -DEPCD_ABIX_TAG=main
+  -DEPCD_ABIX_REPOSITORY=https://github.com/your/ABIX.git \
+  -DEPCD_ABIX_TAG=main \
+  -DEPCD_DEPENDENCIES_DIR=/path/to/dependencies
 ```
 
-For an offline/local checkout, point FetchContent at it:
+For an offline/local checkout, point FetchContent at it. The override is used in
+place and is not copied into `dependencies/`:
 
 ```sh
 cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_ABIX=/path/to/ABIX
@@ -188,7 +193,7 @@ cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_ABIX=/path/to/ABIX
 
 AMC, DLL variants, ABIX tests, benchmarks and the aggregate `ABIX::ABIX` target
 are not built. Set `EPCD_BUILD_INTERFACE=OFF` for a Core-only build. An installed
-`EPCD::Interface` requires `find_package(ABIX COMPONENTS runtime)`; the installed
+`EPCD::Interface` requires `find_package(ABIX 0.4.0 COMPONENTS runtime)`; the installed
 package does not embed ABIX source.
 
 ## Roadmap

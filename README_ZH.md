@@ -138,7 +138,7 @@ EPCD 实现了 ABIX。
 
 消费者可以：
 
-- 通过 `InterfaceRegistry` 绑定。
+- 通过 `InterfaceCatalog` 绑定。
 - 直接绑定已发现的 ABIX 方法表。
 - 使用 `ErrorCategoryProxy` 调用 `descriptor`、`name`、`message`、`default_condition` 和 `equivalent`。
 
@@ -194,23 +194,26 @@ ctest --test-dir build --output-on-failure
 `EPCD::Interface` 默认启用。CMake 会先尝试查找已安装的 ABIX：
 
 ```cmake
-find_package(ABIX CONFIG QUIET COMPONENTS runtime)
+find_package(ABIX 0.4.0 CONFIG QUIET COMPONENTS runtime)
 ```
 
-如果未找到，则通过 `FetchContent` 使用 SSH 从 GitHub 克隆 ABIX
-（默认 `git@github.com:sukanle/ABIX.git`，tag `v0.2.3`），并以 runtime-only
-模式加入工程。ABIX 的嵌套 MICS 子模块会递归拉取。该流程需要 Git、GitHub SSH
-权限和可用的 SSH key。
+如果未找到，则通过 `FetchContent` 从 GitHub 克隆 ABIX
+（默认 `https://github.com/Sukanle/ABIX.git`，tag `v0.4.0`）到
+`dependencies/ABIX`，并以 runtime-only 模式加入工程。ABIX 的嵌套 MICS
+子模块也会初始化，其 SSH URL 会先被改写为 HTTPS。该检出缓存在构建目录之外，
+后续配置直接复用，且不纳入 Git；需要重新拉取时删除 `dependencies/ABIX`
+（或整个目录）。该流程需要 Git 和访问 GitHub 的网络。
 
-需要覆盖来源或版本时：
+需要覆盖来源、版本或缓存位置时：
 
 ```sh
 cmake -S . -B build \
-  -DEPCD_ABIX_REPOSITORY=git@github.com:your/ABIX.git \
-  -DEPCD_ABIX_TAG=main
+  -DEPCD_ABIX_REPOSITORY=https://github.com/your/ABIX.git \
+  -DEPCD_ABIX_TAG=main \
+  -DEPCD_DEPENDENCIES_DIR=/path/to/dependencies
 ```
 
-使用本地 ABIX 源码（离线）：
+使用本地 ABIX 源码（离线）。该路径会被原地使用，不会复制到 `dependencies/`：
 
 ```sh
 cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_ABIX=/path/to/ABIX
