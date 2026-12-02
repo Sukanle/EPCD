@@ -19,7 +19,7 @@ cmake -S . -B build/Bench \
 cmake --build build/Bench -j
 ```
 
-The benchmark targets are only created when `EPCD_BUILD_BENCHMARKS=ON`.
+The benchmark targets are only created when `EPCD_BUILD_BENCHMARKS=ON`. `bench_features` is created when the `EPCD::Interface` target is available (it needs the ABIX adapter).
 
 ## Run
 
@@ -38,6 +38,9 @@ The benchmark targets are only created when `EPCD_BUILD_BENCHMARKS=ON`.
 
 # Optional: libfiu fault injection (only if libfiu was found at configure time)
 ./build/Bench/bin/bench_fiu --benchmark_min_time=0.1s
+
+# Provider / registry / ABIX / ErasedError feature-boundary costs
+./build/Bench/bin/bench_features --benchmark_min_time=0.1s
 ```
 
 For the C profile comparison:
@@ -50,24 +53,37 @@ cmake -S . -B build/BenchC \
 cmake --build build/BenchC -j
 ./build/BenchC/bin/bench_models --benchmark_min_time=0.1s
 ./build/BenchC/bin/bench_tail > tail-c.csv
+./build/BenchC/bin/bench_features --benchmark_min_time=0.1s
 ```
 
 ## What is compared
 
-| Target                   | Scheme                                              |
-| ------------------------ | --------------------------------------------------- |
-| `BM_plain`               | `int` return code, absolute lower bound             |
-| `BM_errno`               | TLS `errno`                                         |
-| `BM_std_error_code`      | `std::error_code` with a custom category            |
-| `BM_epcd_status`         | EPCD 16-byte `Status`                               |
-| `BM_epcd_typed_status`   | EPCD 4-byte `BasicStatus<Domain>`                   |
-| `BM_epcd_result`         | EPCD `Result<int>`                                  |
-| `BM_boost_outcome`       | `boost::outcome_v2::result<int, std::error_code>`   |
-| `BM_exception`           | dynamic exception, caught at the benchmark boundary |
-| `BM_erased_rich`         | `ErasedError` with a pointer payload                |
-| `BM_erased_rich_message` | rich-payload message lookup                         |
-| `bench_mixed`            | 0–100% failure-rate sweep at depth 10               |
-| `bench_fiu`              | optional libfiu injection at `epcd/leaf`            |
+| Target                   | Scheme                                                |
+| ------------------------ | ----------------------------------------------------- |
+| `BM_plain`               | `int` return code, absolute lower bound               |
+| `BM_wide_plain`          | 24-byte POD return, size control for `Result<int>`    |
+| `BM_optional`            | `std::optional<int>`, 8-byte value-or-error control   |
+| `BM_errno`               | TLS `errno`                                           |
+| `BM_std_error_code`      | `std::error_code` with a custom category              |
+| `BM_epcd_status`         | EPCD 16-byte `Status`                                 |
+| `BM_epcd_typed_status`   | EPCD 4-byte `BasicStatus<Domain>`                     |
+| `BM_epcd_result`         | EPCD `Result<int>`                                    |
+| `BM_boost_outcome`       | `boost::outcome_v2::result<int, std::error_code>`     |
+| `BM_exception`           | dynamic exception, caught at the benchmark boundary   |
+| `BM_erased_rich`         | `ErasedError` with a pointer payload                  |
+| `BM_erased_rich_message` | rich-payload message lookup                           |
+| `bench_mixed`            | 0–100% failure-rate sweep at depth 10                 |
+| `bench_fiu`              | optional libfiu injection at `epcd/leaf`              |
+| `bench_features`         | provider, registry, ABIX proxy and cross-module costs |
+
+`bench_features` covers the non-hot-path features:
+
+- static table lookup vs `ErrorCategoryRef` vtable dispatch (`name`, `message`, `default_condition`, `equivalent`, `describe`);
+- `ErasedError` accessors (`name`, `message`, `condition`, `equivalent`, `to_error`);
+- `CategoryRegistry` lookup, static/dynamic acquire, one-shot describe, add/remove and miss paths;
+- ABIX `ModuleLease` acquire, `ErrorCategoryProxy` bind/message/describe and `InterfaceCatalog::find`;
+- `Error` copied across a `noinline` module-style boundary;
+- `format_error_code` fallback when no provider is registered.
 
 Each benchmark uses the same recursive call chain and the same leaf error. Depth is runtime recursion with `noinline` frames and `-fno-optimize-sibling-calls`.
 
@@ -76,16 +92,18 @@ Each benchmark uses the same recursive call chain and the same leaf error. Depth
 `bench_tail` writes:
 
 ```text
-scheme,depth,failure,p50_ns,p90_ns,p99_ns,p999_ns,max_ns,mean_ns
+scheme,depth,failure,batch,p50_ns,p90_ns,p99_ns,p999_ns,max_ns,mean_ns
 ```
 
-The first version uses a fixed batch (8 operations) per sample and stores the per-operation average. That keeps clock overhead low; it is a distribution of batch-averaged latencies, not a cycle-exact per-call histogram.
+`bench_tail` picks the batch from the depth. `depth < 100` uses 64 operations per sample so the clock read is amortized; those percentiles describe batch-averaged samples, not individual calls. `depth >= 100` uses one call per sample and subtracts the measured empty timestamp-pair overhead, so those percentiles are per-call.
 
 ## Current limitations
 
-- No Provider/registry/SICU translation in the hot path; those are separate tests.
+- `bench_features` covers provider/registry/ABIX boundary costs but is single-threaded; registry lock contention is not covered. The "cross-module" path is modeled in-process with `ModuleControl`/`ModuleLease`/`ErrorCategoryProxy`; `dlopen`/`dlsym` and OS pin/unpin hooks are not included.
+- SICU translation is not linked in this repository. `ErrorCategoryRef::message` / `ErasedError::message` are the integration points; SICU would add its translation lookup on top of those numbers.
 - No P0709 `throws`; no production compiler ABI is available.
 - CPU frequency scaling, turbo and background load still affect absolute numbers; use multiple runs and compare ratios, not isolated single values.
-- `std::error_code`, `errno`, `Status` use a status + out-parameter form; `Result` and exceptions use a value-or-error form. Compare within groups.
+- `std::error_code`, `errno`, `Status` use a status + out-parameter form; `Result` and exceptions use a value-or-error form. `wide_plain` and `optional<int>` are size/API-shape controls, not error-handling schemes.
+- Depth < 100 tail rows are batch-averaged; do not read them as cycle-exact per-call percentiles.
 - `bench_mixed` uses a fixed depth of 10.
 - `bench_fiu` is only built when `libfiu` is found by `pkg-config`.
