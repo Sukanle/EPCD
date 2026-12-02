@@ -1,0 +1,31 @@
+find_package(benchmark CONFIG REQUIRED)
+find_package(Boost CONFIG REQUIRED)
+find_package(GTest CONFIG REQUIRED)
+
+add_library(epcd_bench_common INTERFACE)
+target_include_directories(epcd_bench_common INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(epcd_bench_common INTERFACE EPCD::Core)
+if(TARGET Boost::headers)
+    target_link_libraries(epcd_bench_common INTERFACE Boost::headers)
+else()
+    target_include_directories(epcd_bench_common INTERFACE ${Boost_INCLUDE_DIRS})
+endif()
+if(NOT MSVC)
+    # Keep recursive depth from being turned into a tail call or folded away.
+    target_compile_options(epcd_bench_common INTERFACE -fno-optimize-sibling-calls -fno-omit-frame-pointer)
+endif()
+
+function(epcd_add_bench name)
+    add_executable(${name} ${CMAKE_CURRENT_SOURCE_DIR}/${name}.cpp)
+    target_link_libraries(${name} PRIVATE epcd_bench_common ${ARGN})
+    set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    target_compile_features(${name} PRIVATE cxx_std_17)
+endfunction()
+
+epcd_add_bench(bench_models benchmark::benchmark_main)
+epcd_add_bench(bench_tail)
+epcd_add_bench(bench_smoke GTest::gtest_main)
+
+if(EPCD_BUILD_TESTS)
+    add_test(NAME epcd_bench_smoke COMMAND bench_smoke)
+endif()
