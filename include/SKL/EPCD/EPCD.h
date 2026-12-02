@@ -19,8 +19,11 @@
 #include "SKL/EPCD/Core/Condition.h"            // IWYU pragma: keep
 #include "SKL/EPCD/Core/CoreErrors.h"           // IWYU pragma: keep
 #include "SKL/EPCD/Core/Domain.h"               // IWYU pragma: keep
-#include "SKL/EPCD/Core/ErrorCode.h"            // IWYU pragma: keep
+#include "SKL/EPCD/Core/ErasedError.h"          // IWYU pragma: keep
+#include "SKL/EPCD/Core/Error.h"                // IWYU pragma: keep
+#include "SKL/EPCD/Core/Result.h"               // IWYU pragma: keep
 #include "SKL/EPCD/Core/StaticDomain.h"         // IWYU pragma: keep
+#include "SKL/EPCD/Core/Status.h"               // IWYU pragma: keep
 #include "SKL/EPCD/Provider/ErrorCategory.h"    // IWYU pragma: keep
 #include "SKL/EPCD/Provider/StaticCategory.h"   // IWYU pragma: keep
 

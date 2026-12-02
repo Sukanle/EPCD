@@ -23,7 +23,7 @@
 #include "SKL/ABIX/Model/ABI.h"
 #include "SKL/EPCD/Core/Condition.h"
 #include "SKL/EPCD/Core/Domain.h"
-#include "SKL/EPCD/Core/ErrorCode.h"
+#include "SKL/EPCD/Core/Error.h"
 #include "SKL/EPCD/Provider/ErrorCategory.h"
 
 // ABIX Interface adapter for the EPCD error-category provider.
@@ -107,7 +107,7 @@ public:
     [[nodiscard]] uint32_t message(ErrorValue value, char *buffer, uint32_t capacity) const noexcept;
 
     [[nodiscard]] DomainId domain_id() const noexcept;
-    [[nodiscard]] uint32_t describe(ErrorCode code, char *buffer, uint32_t capacity) const noexcept;
+    [[nodiscard]] uint32_t describe(Error error, char *buffer, uint32_t capacity) const noexcept;
 
     [[nodiscard]] bool default_condition(
         ErrorValue value, DomainId &condition_domain, ErrorValue &condition_value) const noexcept;

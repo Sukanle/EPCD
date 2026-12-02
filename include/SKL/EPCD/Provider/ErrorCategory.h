@@ -22,7 +22,7 @@
 
 #include "SKL/EPCD/Core/Condition.h"
 #include "SKL/EPCD/Core/Domain.h"
-#include "SKL/EPCD/Core/ErrorCode.h"
+#include "SKL/EPCD/Core/Error.h"
 
 // The ABI-facing error-category contract.
 //
@@ -40,7 +40,7 @@
 //
 // The provider owns the vtable and self for as long as the category is callable.
 // EPCD never calls into an unloaded provider; lifecycle enforcement is the
-// module's job (Phase 3) and a saved ErrorCode never keeps a provider alive.
+// module's job (Phase 3) and a saved Error never keeps a provider alive.
 
 namespace skl::epcd {
 
@@ -48,8 +48,7 @@ inline constexpr uint32_t error_category_provider_version = 1;
 
 using CategoryDescriptorFn = void (*)(const void *self, DomainDescriptor *out) noexcept;
 using CategoryNameFn = uint32_t (*)(const void *self, char *buffer, uint32_t capacity) noexcept;
-using CategoryMessageFn = uint32_t (*)(
-    const void *self, ErrorValue value, char *buffer, uint32_t capacity) noexcept;
+using CategoryMessageFn = uint32_t (*)(const void *self, ErrorValue value, char *buffer, uint32_t capacity) noexcept;
 using CategoryDefaultConditionFn = bool (*)(
     const void *self, ErrorValue value, DomainId *condition_domain, ErrorValue *condition_value) noexcept;
 using CategoryEquivalentFn = bool (*)(
@@ -102,9 +101,10 @@ public:
     [[nodiscard]] ErrorCondition default_condition(ErrorValue value) const noexcept;
     [[nodiscard]] bool equivalent(ErrorValue value, ErrorCondition condition) const noexcept;
 
-    // Convenience for a code that belongs to this category. A code from another
-    // domain, a success code or an invalid handle yields 0 and writes nothing.
-    [[nodiscard]] uint32_t describe(ErrorCode code, char *buffer, uint32_t capacity) const noexcept;
+    // Convenience for an error that belongs to this category. An error from
+    // another domain, an invalid error or an invalid handle yields 0 and writes
+    // nothing.
+    [[nodiscard]] uint32_t describe(Error error, char *buffer, uint32_t capacity) const noexcept;
 
 private:
     ErrorCategoryProvider _provider{};

@@ -44,10 +44,18 @@
 namespace skl::epcd {
 
 using DomainId = uint64_t;
+
+// ErrorValue is a 32-bit enumerated code, not a payload. Rich context (file,
+// line, backtrace, arguments) belongs to the Diagnostic layer and must not be
+// packed into the stable error identity.
 using ErrorValue = int32_t;
 
-// The only value the protocol assigns to "no domain". It is also the domain
-// component of a canonical success code; it is not an allocatable domain.
+inline constexpr unsigned error_value_bits = 32;
+static_assert(sizeof(ErrorValue) == 4, "ErrorValue is a 32-bit enumerated code");
+
+// The only value the protocol assigns to "no domain". It is not an allocatable
+// domain and is never a valid Error domain; an Error with this domain is
+// invalid/uninitialized and still represents failure.
 inline constexpr DomainId invalid_domain = 0;
 
 inline constexpr DomainId domain_owner_mask = 0xF000000000000000ULL;
@@ -74,6 +82,11 @@ inline constexpr DomainId core = 0X0000000000000001;
 inline constexpr DomainId condition = 0X0000000000000002;
 inline constexpr DomainId std_compat = 0X0000000000000003;
 inline constexpr DomainId diagnostic = 0X0000000000000004;
+
+// Reserved discriminator for Status success. It is not an error domain and an
+// Error must never use it; Status::success() stores it so that zero-initialized
+// or default-constructed values are failures, not accidental successes.
+inline constexpr DomainId status = 0X0000000000000005;
 
 inline constexpr DomainId builtin_end = 0X00000000000000FF;
 
@@ -162,7 +175,9 @@ struct DomainDescriptor final {
     uint32_t flags{};
 
     [[nodiscard]] constexpr bool is_valid() const noexcept {
-        return is_epcd_domain(domain) || is_skl_party_domain(domain) || is_usr_party_domain(domain);
+        return (is_epcd_domain(domain) && domain != domain::status)
+            || is_skl_party_domain(domain)
+            || is_usr_party_domain(domain);
     }
 
     friend constexpr bool operator==(const DomainDescriptor &lhs, const DomainDescriptor &rhs) noexcept {

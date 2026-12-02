@@ -7,7 +7,6 @@
 namespace {
 
 #define TEST_ERROR_LIST(X)                                                         \
-    X(ok, 0, "Success", ::skl::epcd::GenericCondition::none)                       \
     X(timeout, 1, "Operation timed out", ::skl::epcd::GenericCondition::timed_out) \
     X(denied, 2, "Permission denied", ::skl::epcd::GenericCondition::permission_denied)
 
@@ -77,20 +76,19 @@ TEST_CASE("condition mapping and equivalence use the provider", "[provider]") {
     REQUIRE_FALSE(ref.equivalent(99, make_condition(GenericCondition::unknown)));
 }
 
-TEST_CASE("describe rejects success, foreign domains and unknown codes", "[provider]") {
+TEST_CASE("describe rejects invalid errors and foreign domains", "[provider]") {
     const StaticCategory category{TestError_domain};
     const ErrorCategoryRef ref{category.provider()};
 
     char buffer[64] = {};
-    REQUIRE(
-        ref.describe(make_error_code(TestError::denied), buffer, sizeof(buffer)) == std::strlen("Permission denied"));
+    REQUIRE(ref.describe(make_error(TestError::denied), buffer, sizeof(buffer)) == std::strlen("Permission denied"));
     REQUIRE(std::string(buffer) == "Permission denied");
 
     buffer[0] = 'x';
-    REQUIRE(ref.describe(success, buffer, sizeof(buffer)) == 0);
+    REQUIRE(ref.describe(Error{}, buffer, sizeof(buffer)) == 0);
     REQUIRE(buffer[0] == 'x');
 
-    const ErrorCode foreign = make_error_code(domain::usr_party_begin + 1, 2);
+    const Error foreign = make_error(domain::usr_party_begin + 1, 2);
     REQUIRE(ref.describe(foreign, buffer, sizeof(buffer)) == 0);
     REQUIRE(buffer[0] == 'x');
 }

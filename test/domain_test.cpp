@@ -8,15 +8,22 @@
 
 using namespace skl::epcd;
 
+TEST_CASE("ErrorValue is a frozen 32-bit enumerated code", "[domain][error_value]") {
+    STATIC_REQUIRE(sizeof(ErrorValue) == 4);
+    STATIC_REQUIRE(error_value_bits == 32);
+}
+
 TEST_CASE("built-in domain identities are stable and distinct", "[domain]") {
     STATIC_REQUIRE(domain::core == 0x1);
     STATIC_REQUIRE(domain::condition == 0x2);
     STATIC_REQUIRE(domain::std_compat == 0x3);
     STATIC_REQUIRE(domain::diagnostic == 0x4);
+    STATIC_REQUIRE(domain::status == 0x5);
 
     STATIC_REQUIRE(domain::core != domain::condition);
     STATIC_REQUIRE(domain::condition != domain::std_compat);
     STATIC_REQUIRE(domain::std_compat != domain::diagnostic);
+    STATIC_REQUIRE(domain::diagnostic != domain::status);
 }
 
 TEST_CASE("owner masks reserve the SKL and user ranges", "[domain]") {
@@ -34,6 +41,8 @@ TEST_CASE("owner masks reserve the SKL and user ranges", "[domain]") {
     STATIC_REQUIRE(is_epcd_domain(domain::core));
     STATIC_REQUIRE(is_builtin_domain(domain::core));
     STATIC_REQUIRE(is_builtin_domain(domain::diagnostic));
+    STATIC_REQUIRE(is_builtin_domain(domain::status));
+    STATIC_REQUIRE_FALSE(DomainDescriptor{domain::status, 0, domain_descriptor_version, 0}.is_valid());
     STATIC_REQUIRE_FALSE(is_builtin_domain(domain::skl_party_begin));
     STATIC_REQUIRE_FALSE(is_allocatable_domain(domain::core));
 

@@ -22,7 +22,6 @@
 #include <type_traits>
 
 #include "SKL/EPCD/Core/Domain.h"
-#include "SKL/EPCD/Core/ErrorCode.h"
 
 // ErrorCondition is EPCD's equivalent of std::error_condition: a value in a
 // condition category, used to compare unrelated domains without knowing which

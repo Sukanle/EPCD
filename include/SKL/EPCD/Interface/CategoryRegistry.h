@@ -19,13 +19,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <mutex>
+#include "SKL/ABIX/Util/Sync.h"
 #include <utility>
 
 #include "SKL/ABIX/Interface/Lease.h"
 #include "SKL/EPCD/Interface/ErrorCategory.h"
 #include "SKL/EPCD/Core/StaticDomain.h"
 #include "SKL/EPCD/Provider/StaticCategory.h"
+
+#if defined(SKL_EPCD_PROFILE_C) && !defined(SKL_ABIX_PROFILE_C)
+#  error "SKL_EPCD_PROFILE_C requires SKL_ABIX_PROFILE_C; configure SKL_RUNTIME_PROFILE=c"
+#endif
 
 // Domain -> provider registry for dynamic error categories.
 //
@@ -115,7 +119,7 @@ public:
     [[nodiscard]] skl::abix::poly::ModuleInstanceId module_instance_id() const noexcept { return _module_instance; }
 
     [[nodiscard]] uint32_t message(ErrorValue value, char *buffer, uint32_t capacity) const noexcept;
-    [[nodiscard]] uint32_t describe(ErrorCode code, char *buffer, uint32_t capacity) const noexcept;
+    [[nodiscard]] uint32_t describe(Error error, char *buffer, uint32_t capacity) const noexcept;
     [[nodiscard]] ErrorCondition default_condition(ErrorValue value) const noexcept;
     [[nodiscard]] bool equivalent(ErrorValue value, ErrorCondition condition) const noexcept;
 
@@ -135,7 +139,7 @@ private:
 
 // Fills a buffer with a stable diagnostic string when no provider is available.
 // The return value follows write_text(): required bytes excluding the NUL.
-[[nodiscard]] uint32_t format_error_code(ErrorCode code, char *buffer, uint32_t capacity) noexcept;
+[[nodiscard]] uint32_t format_error_code(Error error, char *buffer, uint32_t capacity) noexcept;
 
 template<size_t Capacity = 64>
 class CategoryRegistry final {
@@ -177,7 +181,7 @@ public:
             && skl::abix::poly::module_state(*registration.module) != skl::abix::poly::ModuleState::active)
             return CategoryStatus::unavailable;
 
-        std::lock_guard<std::mutex> lock(_mutex);
+        skl::abix::util::UniqueLock lock(_mutex);
         if (find_entry(descriptor.domain) != nullptr) return CategoryStatus::duplicate_domain;
         if (_count >= Capacity) return CategoryStatus::capacity_exceeded;
 
@@ -203,7 +207,7 @@ public:
     // Stops future lookups. Existing handles continue to hold their lease and
     // keep working; module drain is handled by ABIX, not by this call.
     CategoryStatus remove(DomainId domain, uint64_t instance_id = 0) noexcept {
-        std::lock_guard<std::mutex> lock(_mutex);
+        skl::abix::util::UniqueLock lock(_mutex);
         Entry *entry = find_entry(domain);
         if (entry == nullptr) return CategoryStatus::not_found;
         if (instance_id != 0 && entry->instance_id != instance_id) return CategoryStatus::not_found;
@@ -218,7 +222,7 @@ public:
     size_t remove_module(skl::abix::poly::ModuleInstanceId module_instance) noexcept {
         if (module_instance == skl::abix::poly::invalid_module_instance) return 0;
 
-        std::lock_guard<std::mutex> lock(_mutex);
+        skl::abix::util::UniqueLock lock(_mutex);
         size_t removed = 0;
         for (Entry &entry : _entries) {
             if (!entry.used || entry.module_instance != module_instance) continue;
@@ -239,7 +243,7 @@ public:
         uint64_t instance_id = 0;
 
         {
-            std::lock_guard<std::mutex> lock(_mutex);
+            skl::abix::util::UniqueLock lock(_mutex);
             const Entry *entry = find_entry(domain);
             if (entry == nullptr) return CategoryStatus::not_found;
             ref = entry->ref;
@@ -261,27 +265,27 @@ public:
     // One-shot description. It never leaves a lease pinned beyond this call and
     // falls back to a stable numeric format when the domain is unavailable or
     // the provider has no message for the code.
-    [[nodiscard]] uint32_t describe(ErrorCode code, char *buffer, uint32_t capacity) const noexcept {
-        if (code.ok()) {
+    [[nodiscard]] uint32_t describe(Error error, char *buffer, uint32_t capacity) const noexcept {
+        if (!error.is_valid()) {
             if (buffer != nullptr && capacity > 0) buffer[0] = '\0';
             return 0;
         }
 
         CategoryHandle handle;
-        if (acquire(code.domain, handle) == CategoryStatus::ok) {
-            const uint32_t written = handle.describe(code, buffer, capacity);
+        if (acquire(error.domain, handle) == CategoryStatus::ok) {
+            const uint32_t written = handle.describe(error, buffer, capacity);
             if (written != 0) return written;
         }
-        return format_error_code(code, buffer, capacity);
+        return format_error_code(error, buffer, capacity);
     }
 
     [[nodiscard]] bool contains(DomainId domain) const noexcept {
-        std::lock_guard<std::mutex> lock(_mutex);
+        skl::abix::util::UniqueLock lock(_mutex);
         return find_entry(domain) != nullptr;
     }
 
     [[nodiscard]] size_t size() const noexcept {
-        std::lock_guard<std::mutex> lock(_mutex);
+        skl::abix::util::UniqueLock lock(_mutex);
         return _count;
     }
 
@@ -333,7 +337,7 @@ private:
         return _next_instance_id;
     }
 
-    mutable std::mutex _mutex;
+    mutable skl::abix::util::Mutex _mutex;
     Entry _entries[Capacity == 0 ? 1 : Capacity]{};
     size_t _count = 0;
     uint64_t _next_instance_id = 0;

@@ -6,7 +6,6 @@
 namespace {
 
 #define TEST_ERROR_LIST(X)                                                         \
-    X(ok, 0, "Success", ::skl::epcd::GenericCondition::none)                       \
     X(timeout, 1, "Operation timed out", ::skl::epcd::GenericCondition::timed_out) \
     X(denied, 2, "Permission denied", ::skl::epcd::GenericCondition::permission_denied)
 
@@ -54,7 +53,7 @@ TEST_CASE("ABIX proxy binds the provider ABI and dispatches every method", "[abi
 
     REQUIRE(proxy.domain_id() == domain::usr_party_begin);
     char described[64] = {};
-    REQUIRE(proxy.describe(make_error_code(TestError::denied), described, sizeof(described))
+    REQUIRE(proxy.describe(make_error(TestError::denied), described, sizeof(described))
             == std::strlen("Permission denied"));
     REQUIRE(std::string(described) == "Permission denied");
     REQUIRE(proxy.default_condition(static_cast<ErrorValue>(TestError::timeout))

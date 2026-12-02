@@ -53,8 +53,8 @@ uint32_t CategoryHandle::message(ErrorValue value, char *buffer, uint32_t capaci
     return valid() ? _ref.message(value, buffer, capacity) : 0;
 }
 
-uint32_t CategoryHandle::describe(ErrorCode code, char *buffer, uint32_t capacity) const noexcept {
-    return valid() ? _ref.describe(code, buffer, capacity) : 0;
+uint32_t CategoryHandle::describe(Error error, char *buffer, uint32_t capacity) const noexcept {
+    return valid() ? _ref.describe(error, buffer, capacity) : 0;
 }
 
 ErrorCondition CategoryHandle::default_condition(ErrorValue value) const noexcept {
@@ -73,10 +73,15 @@ CategoryHandle::CategoryHandle(ErrorCategoryRef ref, skl::abix::poly::ModuleLeas
     , _module_instance(module_instance)
     , _persistent(persistent) {}
 
-uint32_t format_error_code(ErrorCode code, char *buffer, uint32_t capacity) noexcept {
+uint32_t format_error_code(Error error, char *buffer, uint32_t capacity) noexcept {
+    if (!error.is_valid()) {
+        if (buffer != nullptr && capacity > 0) buffer[0] = '\0';
+        return 0;
+    }
+
     const uint32_t limit = buffer != nullptr ? capacity : 0;
     const int written = snprintf(buffer, limit, "domain 0x%016llx code %d",
-        static_cast<unsigned long long>(code.domain), static_cast<int>(code.value));
+        static_cast<unsigned long long>(error.domain), static_cast<int>(error.value));
     if (written < 0) {
         if (buffer != nullptr && capacity > 0) buffer[0] = '\0';
         return 0;

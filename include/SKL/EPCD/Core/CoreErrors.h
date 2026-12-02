@@ -22,7 +22,6 @@
 // available even when no provider or plugin is loaded.
 
 #define EPCD_CORE_ERROR_LIST(X)                                                                              \
-    X(success, 0, "Success", ::skl::epcd::GenericCondition::none)                                            \
     X(invalid_domain, 1, "Invalid error domain", ::skl::epcd::GenericCondition::invalid_argument)            \
     X(unknown_domain, 2, "Unknown error domain", ::skl::epcd::GenericCondition::unknown)                     \
     X(unknown_error, 3, "Unknown error code", ::skl::epcd::GenericCondition::unknown)                        \

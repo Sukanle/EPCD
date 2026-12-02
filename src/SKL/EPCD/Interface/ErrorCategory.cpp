@@ -114,9 +114,9 @@ uint32_t ErrorCategoryProxy::message(ErrorValue value, char *buffer, uint32_t ca
 
 DomainId ErrorCategoryProxy::domain_id() const noexcept { return descriptor().domain; }
 
-uint32_t ErrorCategoryProxy::describe(ErrorCode code, char *buffer, uint32_t capacity) const noexcept {
-    if (!this->valid() || code.ok() || code.domain != domain_id()) return 0;
-    return message(code.value, buffer, capacity);
+uint32_t ErrorCategoryProxy::describe(Error error, char *buffer, uint32_t capacity) const noexcept {
+    if (!this->valid() || !error.is_valid() || error.domain != domain_id()) return 0;
+    return message(error.value, buffer, capacity);
 }
 
 bool ErrorCategoryProxy::default_condition(

@@ -24,13 +24,11 @@ uint32_t write_text(const char *text, char *buffer, uint32_t capacity) noexcept 
     if (text == nullptr) text = "";
 
     const size_t length = strlen(text);
-    const uint32_t required = length > std::numeric_limits<uint32_t>::max()
-                                     ? std::numeric_limits<uint32_t>::max()
-                                     : static_cast<uint32_t>(length);
+    const uint32_t required = length > std::numeric_limits<uint32_t>::max() ? std::numeric_limits<uint32_t>::max()
+                                                                            : static_cast<uint32_t>(length);
 
     if (buffer != nullptr && capacity > 0) {
-        const size_t writable =
-            length < static_cast<size_t>(capacity - 1) ? length : static_cast<size_t>(capacity - 1);
+        const size_t writable = length < static_cast<size_t>(capacity - 1) ? length : static_cast<size_t>(capacity - 1);
         if (writable > 0) memcpy(buffer, text, writable);
         buffer[writable] = '\0';
     }
@@ -89,9 +87,9 @@ bool ErrorCategoryRef::equivalent(ErrorValue value, ErrorCondition condition) co
     return _provider.vtable->equivalent(_provider.self, value, condition.domain, condition.value);
 }
 
-uint32_t ErrorCategoryRef::describe(ErrorCode code, char *buffer, uint32_t capacity) const noexcept {
-    if (!_valid || code.ok() || code.domain != _descriptor.domain) return 0;
-    return message(code.value, buffer, capacity);
+uint32_t ErrorCategoryRef::describe(Error error, char *buffer, uint32_t capacity) const noexcept {
+    if (!_valid || !error.is_valid() || error.domain != _descriptor.domain) return 0;
+    return message(error.value, buffer, capacity);
 }
 
 }   // namespace skl::epcd

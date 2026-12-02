@@ -10,7 +10,6 @@
 namespace {
 
 #define TEST_ERROR_LIST(X)                                                         \
-    X(ok, 0, "Success", ::skl::epcd::GenericCondition::none)                       \
     X(timeout, 1, "Operation timed out", ::skl::epcd::GenericCondition::timed_out) \
     X(denied, 2, "Permission denied", ::skl::epcd::GenericCondition::permission_denied)
 
@@ -253,7 +252,7 @@ TEST_CASE("invalid registrations fail closed", "[registry][validation]") {
 TEST_CASE("describe uses a live provider and falls back to numeric format", "[registry][describe]") {
     CategoryRegistry<8> registry;
     char buffer[64] = {};
-    const ErrorCode code = make_error_code(TestError::timeout);
+    const Error code = make_error(TestError::timeout);
 
     REQUIRE(registry.describe(code, buffer, sizeof(buffer)) == std::strlen("domain 0x2000000000000000 code 1"));
     REQUIRE(std::string(buffer) == "domain 0x2000000000000000 code 1");
@@ -262,7 +261,7 @@ TEST_CASE("describe uses a live provider and falls back to numeric format", "[re
     REQUIRE(registry.describe(code, buffer, sizeof(buffer)) == std::strlen("Operation timed out"));
     REQUIRE(std::string(buffer) == "Operation timed out");
 
-    const ErrorCode unknown = make_error_code(domain::usr_party_begin, 99);
+    const Error unknown = make_error(domain::usr_party_begin, 99);
     REQUIRE(registry.describe(unknown, buffer, sizeof(buffer)) == std::strlen("domain 0x2000000000000000 code 99"));
     REQUIRE(std::string(buffer) == "domain 0x2000000000000000 code 99");
 
@@ -270,7 +269,7 @@ TEST_CASE("describe uses a live provider and falls back to numeric format", "[re
     REQUIRE(registry.describe(code, buffer, sizeof(buffer)) == std::strlen("domain 0x2000000000000000 code 1"));
     REQUIRE(std::string(buffer) == "domain 0x2000000000000000 code 1");
 
-    REQUIRE(registry.describe(success, buffer, sizeof(buffer)) == 0);
+    REQUIRE(registry.describe(Error{}, buffer, sizeof(buffer)) == 0);
     REQUIRE(std::string(buffer).empty());
 }
 
@@ -284,7 +283,7 @@ TEST_CASE("capacity is enforced without overwriting a live entry", "[registry][c
 }
 
 TEST_CASE("format_error_code follows the text-buffer contract", "[registry][format]") {
-    const ErrorCode code = make_error_code(domain::usr_party_begin, -7);
+    const Error code = make_error(domain::usr_party_begin, -7);
     char exact[64] = {};
     const auto required = format_error_code(code, exact, sizeof(exact));
     REQUIRE(required == std::strlen("domain 0x2000000000000000 code -7"));
