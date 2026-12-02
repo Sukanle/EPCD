@@ -29,6 +29,7 @@ if(EPCD_IS_TOP_LEVEL)
 endif()
 
 option(EPCD_BUILD_TESTS "Build the EPCD core test suite" ${EPCD_IS_TOP_LEVEL})
+option(EPCD_BUILD_BENCHMARKS "Build the EPCD error-path benchmark suite" OFF)
 option(EPCD_INSTALL "Generate EPCD install rules" ${EPCD_IS_TOP_LEVEL})
 option(EPCD_BUILD_INTERFACE "Build the ABIX Interface adapter target" ON)
 set(EPCD_ABIX_REPOSITORY
@@ -41,6 +42,113 @@ set(EPCD_ABIX_TAG "v0.4.0" CACHE STRING "ABIX Git tag or commit to fetch")
 set(EPCD_DEPENDENCIES_DIR
     "${CMAKE_CURRENT_SOURCE_DIR}/dependencies"
     CACHE PATH "Directory holding FetchContent dependency checkouts")
+
+# ---------------------------------------------------------------------------
+# SKL low-level runtime profile
+#
+# SKL_RUNTIME_PROFILE is shared by every low-level SKL component (ABIX, EPCD,
+# and future foundation libraries). It is not an application-level option:
+# applications use their own profile variable and map it when consuming SKL.
+# A component may set SKL_RUNTIME_PROFILE, but once set every low-level
+# component uses the same value; there is no per-library STL/non-STL mix.
+#
+#   stl : STL synchronization and other standard facilities are allowed
+#   c   : no std::mutex / std::condition_variable / STL containers
+# ---------------------------------------------------------------------------
+set(SKL_RUNTIME_PROFILE "" CACHE STRING "SKL low-level runtime profile shared by ABIX/EPCD: stl or c")
+set_property(CACHE SKL_RUNTIME_PROFILE PROPERTY STRINGS stl c)
+
+if(SKL_RUNTIME_PROFILE STREQUAL "")
+    if(DEFINED ABIX_RUNTIME_PROFILE AND NOT "${ABIX_RUNTIME_PROFILE}" STREQUAL "")
+        if(ABIX_RUNTIME_PROFILE STREQUAL "c")
+            set(SKL_RUNTIME_PROFILE "c" CACHE STRING "" FORCE)
+        else()
+            set(SKL_RUNTIME_PROFILE "stl" CACHE STRING "" FORCE)
+        endif()
+    else()
+        set(SKL_RUNTIME_PROFILE "stl" CACHE STRING "" FORCE)
+    endif()
+endif()
+
+if(SKL_RUNTIME_PROFILE STREQUAL "default")
+    set(SKL_RUNTIME_PROFILE "stl" CACHE STRING "" FORCE)
+endif()
+if(NOT SKL_RUNTIME_PROFILE STREQUAL "stl" AND NOT SKL_RUNTIME_PROFILE STREQUAL "c")
+    message(FATAL_ERROR "SKL_RUNTIME_PROFILE must be 'stl' or 'c', got '${SKL_RUNTIME_PROFILE}'")
+endif()
+
+# ABIX_RUNTIME_PROFILE remains the compatibility spelling understood by the
+# fetched/installed ABIX package. It is derived from the shared profile.
+if(SKL_RUNTIME_PROFILE STREQUAL "c")
+    set(ABIX_RUNTIME_PROFILE "c" CACHE STRING "" FORCE)
+else()
+    set(ABIX_RUNTIME_PROFILE "default" CACHE STRING "" FORCE)
+endif()
+
+# RTTI / exception policy follows the same low-level ecosystem rule. ON means
+# the facility is disabled. ABIX_RUNTIME_NO_* remains a compatibility input.
+set(SKL_RUNTIME_NO_EXCEPTIONS "" CACHE STRING "SKL low-level runtime: ON disables C++ exceptions")
+set(SKL_RUNTIME_NO_RTTI "" CACHE STRING "SKL low-level runtime: ON disables RTTI")
+set_property(CACHE SKL_RUNTIME_NO_EXCEPTIONS PROPERTY STRINGS ON OFF)
+set_property(CACHE SKL_RUNTIME_NO_RTTI PROPERTY STRINGS ON OFF)
+
+if(SKL_RUNTIME_NO_EXCEPTIONS STREQUAL "")
+    if(DEFINED ABIX_RUNTIME_NO_EXCEPTIONS AND NOT "${ABIX_RUNTIME_NO_EXCEPTIONS}" STREQUAL "")
+        if(ABIX_RUNTIME_NO_EXCEPTIONS)
+            set(SKL_RUNTIME_NO_EXCEPTIONS "ON" CACHE STRING "" FORCE)
+        else()
+            set(SKL_RUNTIME_NO_EXCEPTIONS "OFF" CACHE STRING "" FORCE)
+        endif()
+    else()
+        set(SKL_RUNTIME_NO_EXCEPTIONS "ON" CACHE STRING "" FORCE)
+    endif()
+endif()
+if(SKL_RUNTIME_NO_RTTI STREQUAL "")
+    if(DEFINED ABIX_RUNTIME_NO_RTTI AND NOT "${ABIX_RUNTIME_NO_RTTI}" STREQUAL "")
+        if(ABIX_RUNTIME_NO_RTTI)
+            set(SKL_RUNTIME_NO_RTTI "ON" CACHE STRING "" FORCE)
+        else()
+            set(SKL_RUNTIME_NO_RTTI "OFF" CACHE STRING "" FORCE)
+        endif()
+    else()
+        set(SKL_RUNTIME_NO_RTTI "ON" CACHE STRING "" FORCE)
+    endif()
+endif()
+if(NOT SKL_RUNTIME_NO_EXCEPTIONS STREQUAL "ON" AND NOT SKL_RUNTIME_NO_EXCEPTIONS STREQUAL "OFF")
+    message(FATAL_ERROR "SKL_RUNTIME_NO_EXCEPTIONS must be 'ON' or 'OFF'")
+endif()
+if(NOT SKL_RUNTIME_NO_RTTI STREQUAL "ON" AND NOT SKL_RUNTIME_NO_RTTI STREQUAL "OFF")
+    message(FATAL_ERROR "SKL_RUNTIME_NO_RTTI must be 'ON' or 'OFF'")
+endif()
+
+if(SKL_RUNTIME_NO_EXCEPTIONS STREQUAL "ON")
+    set(ABIX_RUNTIME_NO_EXCEPTIONS ON CACHE BOOL "" FORCE)
+else()
+    set(ABIX_RUNTIME_NO_EXCEPTIONS OFF CACHE BOOL "" FORCE)
+endif()
+if(SKL_RUNTIME_NO_RTTI STREQUAL "ON")
+    set(ABIX_RUNTIME_NO_RTTI ON CACHE BOOL "" FORCE)
+else()
+    set(ABIX_RUNTIME_NO_RTTI OFF CACHE BOOL "" FORCE)
+endif()
+
+function(epcd_apply_runtime_contract target)
+    if(SKL_RUNTIME_NO_EXCEPTIONS STREQUAL "ON")
+        if(MSVC)
+            target_compile_options(${target} PRIVATE /EHs-c-)
+            target_compile_definitions(${target} PRIVATE _HAS_EXCEPTIONS=0)
+        else()
+            target_compile_options(${target} PRIVATE -fno-exceptions)
+        endif()
+    endif()
+    if(SKL_RUNTIME_NO_RTTI STREQUAL "ON")
+        if(MSVC)
+            target_compile_options(${target} PRIVATE /GR-)
+        else()
+            target_compile_options(${target} PRIVATE -fno-rtti)
+        endif()
+    endif()
+endfunction()
 
 # EPCD::Core is the ABIX-free identity and provider implementation. Templates
 # and constexpr values stay in include/; non-template implementations live in src/.
@@ -56,6 +164,18 @@ target_include_directories(
     epcd_core
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+if(SKL_RUNTIME_PROFILE STREQUAL "c")
+    target_compile_definitions(epcd_core PUBLIC SKL_EPCD_PROFILE_C=1)
+else()
+    target_compile_definitions(epcd_core PUBLIC SKL_EPCD_USE_STL=1)
+endif()
+if(SKL_RUNTIME_NO_EXCEPTIONS STREQUAL "ON")
+    target_compile_definitions(epcd_core PUBLIC SKL_EPCD_NO_EXCEPTIONS=1)
+endif()
+if(SKL_RUNTIME_NO_RTTI STREQUAL "ON")
+    target_compile_definitions(epcd_core PUBLIC SKL_EPCD_NO_RTTI=1)
+endif()
+epcd_apply_runtime_contract(epcd_core)
 
 set(EPCD_WITH_INTERFACE OFF)
 if(EPCD_BUILD_INTERFACE)
@@ -177,6 +297,26 @@ if(EPCD_BUILD_INTERFACE)
         message(FATAL_ERROR "Could not determine ABIX/MICS include directories")
     endif()
 
+    # An installed ABIX package cannot be rebuilt by EPCD. Detect its profile
+    # from the exported target and fail clearly on a mixed-profile build. A
+    # fetched ABIX is configured from the same SKL_RUNTIME_PROFILE and will
+    # always match.
+    set(_epcd_abix_runtime_profile "stl")
+    get_target_property(_epcd_abix_defs ABIX::runtime INTERFACE_COMPILE_DEFINITIONS)
+    if(_epcd_abix_defs)
+        foreach(_epcd_abix_def IN LISTS _epcd_abix_defs)
+            if(_epcd_abix_def MATCHES "^SKL_ABIX_PROFILE_C(=1)?$")
+                set(_epcd_abix_runtime_profile "c")
+            endif()
+        endforeach()
+    endif()
+    if(NOT _epcd_abix_runtime_profile STREQUAL SKL_RUNTIME_PROFILE)
+        message(FATAL_ERROR
+            "SKL_RUNTIME_PROFILE=${SKL_RUNTIME_PROFILE}, but ABIX::runtime was built with the "
+            "${_epcd_abix_runtime_profile} profile. Rebuild ABIX with the same SKL_RUNTIME_PROFILE "
+            "or select the installed profile explicitly.")
+    endif()
+
     add_library(epcd_interface STATIC
         src/SKL/EPCD/Interface/CategoryRegistry.cpp
         src/SKL/EPCD/Interface/ErrorCategory.cpp)
@@ -186,6 +326,12 @@ if(EPCD_BUILD_INTERFACE)
         POSITION_INDEPENDENT_CODE ON)
     target_compile_features(epcd_interface PUBLIC cxx_std_17)
     target_link_libraries(epcd_interface PUBLIC epcd_core $<BUILD_INTERFACE:ABIX::runtime>)
+    epcd_apply_runtime_contract(epcd_interface)
+    if(SKL_RUNTIME_PROFILE STREQUAL "c")
+        find_package(Threads REQUIRED)
+        target_compile_definitions(epcd_interface PUBLIC SKL_ABIX_PROFILE_C=1)
+        target_link_libraries(epcd_interface PUBLIC Threads::Threads)
+    endif()
     foreach(_abix_include IN LISTS _epcd_abix_includes)
         target_include_directories(epcd_interface PUBLIC $<BUILD_INTERFACE:${_abix_include}>)
     endforeach()
@@ -196,6 +342,10 @@ endif()
 if(EPCD_BUILD_TESTS)
     enable_testing()
     add_subdirectory(test)
+endif()
+
+if(EPCD_BUILD_BENCHMARKS)
+    add_subdirectory(bench)
 endif()
 
 if(EPCD_INSTALL)
