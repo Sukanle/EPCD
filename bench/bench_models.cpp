@@ -31,6 +31,22 @@ void BM_plain(benchmark::State &state) {
 }
 BENCHMARK(BM_plain)->Apply(configure);
 
+void BM_wide_plain(benchmark::State &state) {
+    for (auto _ : state) {
+        auto result = epcd_bench::wide_plain_chain(depth(state), failure(state));
+        benchmark::DoNotOptimize(result);
+    }
+}
+BENCHMARK(BM_wide_plain)->Apply(configure);
+
+void BM_optional(benchmark::State &state) {
+    for (auto _ : state) {
+        auto result = epcd_bench::optional_chain(depth(state), failure(state));
+        benchmark::DoNotOptimize(result);
+    }
+}
+BENCHMARK(BM_optional)->Apply(configure);
+
 void BM_errno(benchmark::State &state) {
     int out = 0;
     for (auto _ : state) {

@@ -16,6 +16,16 @@ int run_plain(int depth, bool fail) {
     return code == 0 ? out : code;
 }
 
+int run_wide_plain(int depth, bool fail) {
+    const epcd_bench::WidePlain result = epcd_bench::wide_plain_chain(depth, fail);
+    return result.code == 0 ? result.value : result.code;
+}
+
+int run_optional(int depth, bool fail) {
+    const std::optional<int> result = epcd_bench::optional_chain(depth, fail);
+    return result ? *result : epcd_bench::bench_error_value;
+}
+
 int run_errno(int depth, bool fail) {
     errno = 0;
     int out = 0;
@@ -72,6 +82,8 @@ struct Scheme final {
 
 constexpr Scheme schemes[] = {
     {            "plain",             &run_plain, false},
+    {       "wide_plain",        &run_wide_plain, false},
+    {         "optional",          &run_optional, false},
     {            "errno",             &run_errno, false},
     {   "std_error_code",    &run_std_error_code, false},
     {      "epcd_status",       &run_epcd_status, false},
@@ -92,12 +104,40 @@ inline void do_not_optimize(const T &value) {
 #endif
 }
 
-std::vector<uint64_t> measure(Runner run, int depth, bool fail, int samples, int batch) {
+template<class T>
+T percentile(const std::vector<T> &sorted, double p) {
+    if (sorted.empty()) return T{};
+    const size_t index = static_cast<size_t>((sorted.size() - 1) * p);
+    return sorted[index];
+}
+
+// Median cost of a start/end steady_clock pair with no work between them.
+// Only used for batch=1 samples, where a single timestamp pair is not
+// amortized over multiple calls.
+double timer_overhead_ns() {
+    std::vector<uint64_t> values;
+    values.reserve(2'001);
+    for (int i = 0; i < 2'001; ++i) {
+        const auto start = std::chrono::steady_clock::now();
+        const auto end = std::chrono::steady_clock::now();
+        values.push_back(
+            static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count()));
+    }
+    std::sort(values.begin(), values.end());
+    return static_cast<double>(percentile(values, 0.50));
+}
+
+// Shallow calls are much shorter than a clock read, so a single-call sample
+// would mostly measure the timer. Deep calls are long enough to time
+// individually, which makes the percentiles true per-call samples.
+int batch_for_depth(int depth) { return depth >= 100 ? 1 : 64; }
+
+std::vector<double> measure(Runner run, int depth, bool fail, int samples, int batch, double timer_overhead) {
     for (int i = 0; i < 1'000; ++i) {
         do_not_optimize(run(depth, fail));
     }
 
-    std::vector<uint64_t> values;
+    std::vector<double> values;
     values.reserve(static_cast<size_t>(samples));
 
     for (int sample = 0; sample < samples; ++sample) {
@@ -109,38 +149,35 @@ std::vector<uint64_t> measure(Runner run, int depth, bool fail, int samples, int
         const auto end = std::chrono::steady_clock::now();
         do_not_optimize(sink);
 
-        const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
-        values.push_back(static_cast<uint64_t>(elapsed) / static_cast<uint64_t>(batch));
+        double elapsed = static_cast<double>(std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count());
+        if (batch == 1) {
+            elapsed -= timer_overhead;
+            if (elapsed < 0) elapsed = 0;
+        }
+        values.push_back(elapsed / static_cast<double>(batch));
     }
 
     std::sort(values.begin(), values.end());
     return values;
 }
 
-uint64_t percentile(const std::vector<uint64_t> &sorted, double p) {
-    if (sorted.empty()) return 0;
-    const size_t index = static_cast<size_t>((sorted.size() - 1) * p);
-    return sorted[index];
-}
-
-void print_row(const char *name, int depth, bool fail, const std::vector<uint64_t> &values) {
-    uint64_t sum = 0;
-    for (const uint64_t value : values)
+void print_row(const char *name, int depth, bool fail, int batch, const std::vector<double> &values) {
+    double sum = 0;
+    for (const double value : values)
         sum += value;
-    const uint64_t mean = values.empty() ? 0 : sum / values.size();
+    const double mean = values.empty() ? 0 : sum / static_cast<double>(values.size());
 
-    std::printf("%s,%d,%d,%llu,%llu,%llu,%llu,%llu,%llu\n", name, depth, fail ? 1 : 0,
-        static_cast<unsigned long long>(percentile(values, 0.50)),
-        static_cast<unsigned long long>(percentile(values, 0.90)),
-        static_cast<unsigned long long>(percentile(values, 0.99)),
-        static_cast<unsigned long long>(percentile(values, 0.999)),
-        static_cast<unsigned long long>(values.empty() ? 0 : values.back()), static_cast<unsigned long long>(mean));
+    std::printf("%s,%d,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n", name, depth, fail ? 1 : 0, batch,
+        percentile(values, 0.50), percentile(values, 0.90), percentile(values, 0.99), percentile(values, 0.999),
+        values.empty() ? 0.0 : values.back(), mean);
 }
 
 }   // namespace
 
 int main() {
-    std::printf("scheme,depth,failure,p50_ns,p90_ns,p99_ns,p999_ns,max_ns,mean_ns\n");
+    const double overhead = timer_overhead_ns();
+    std::fprintf(stderr, "# timer_overhead_ns=%.2f\n", overhead);
+    std::printf("scheme,depth,failure,batch,p50_ns,p90_ns,p99_ns,p999_ns,max_ns,mean_ns\n");
 
     struct Case final {
         int depth;
@@ -154,14 +191,16 @@ int main() {
         {1'000,  true},
     };
 
-    constexpr int samples = 1'000;
-    constexpr int batch = 8;
+    constexpr int deep_samples = 2'000;
+    constexpr int shallow_samples = 1'000;
 
     for (const Scheme &scheme : schemes) {
         for (const Case &test : cases) {
             if (scheme.failure_only && !test.fail) continue;
-            const auto values = measure(scheme.run, test.depth, test.fail, samples, batch);
-            print_row(scheme.name, test.depth, test.fail, values);
+            const int batch = batch_for_depth(test.depth);
+            const int samples = batch == 1 ? deep_samples : shallow_samples;
+            const auto values = measure(scheme.run, test.depth, test.fail, samples, batch, overhead);
+            print_row(scheme.name, test.depth, test.fail, batch, values);
         }
     }
     return 0;

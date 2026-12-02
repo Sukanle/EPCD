@@ -19,6 +19,20 @@ TEST(BenchWorkloads, Plain) {
     EXPECT_EQ(out, 0);
 }
 
+TEST(BenchWorkloads, WidePlain) {
+    const epcd_bench::WidePlain ok = epcd_bench::wide_plain_chain(10, false);
+    EXPECT_EQ(ok.code, 0);
+    EXPECT_EQ(ok.value, 7);
+
+    const epcd_bench::WidePlain failure = epcd_bench::wide_plain_chain(10, true);
+    EXPECT_EQ(failure.code, epcd_bench::bench_error_value);
+}
+
+TEST(BenchWorkloads, Optional) {
+    EXPECT_EQ(epcd_bench::optional_chain(10, false), 7);
+    EXPECT_FALSE(epcd_bench::optional_chain(10, true).has_value());
+}
+
 TEST(BenchWorkloads, Errno) {
     int out = 0;
     errno = 0;

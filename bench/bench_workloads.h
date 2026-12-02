@@ -3,6 +3,7 @@
 
 #include <cerrno>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <system_error>
 
@@ -74,6 +75,55 @@ EPCD_BENCH_NOINLINE inline int plain_leaf(int &out, bool fail) noexcept {
 EPCD_BENCH_NOINLINE inline int plain_chain(int depth, bool fail, int &out) noexcept {
     if (depth == 0) return plain_leaf(out, fail);
     return plain_chain(depth - 1, fail, out);
+}
+
+// ---------------------------------------------------------------------------
+// Size-controlled value return (24 bytes, no error identity)
+//
+// Result<int> is a 24-byte value-or-error return. This POD has the same size,
+// alignment and return convention but no variant/error machinery, so it
+// separates "returning 24 bytes through the chain" from "using Result".
+// ---------------------------------------------------------------------------
+
+struct alignas(8) WidePlain final {
+    int code;
+    int value;
+    std::uint32_t pad[4];
+};
+
+static_assert(sizeof(WidePlain) == 24, "wide plain must match Result<int> size");
+static_assert(alignof(WidePlain) == 8, "wide plain must match Result<int> alignment");
+static_assert(sizeof(skl::epcd::Result<int>) == sizeof(WidePlain), "size control must track Result<int>");
+static_assert(alignof(skl::epcd::Result<int>) == alignof(WidePlain), "alignment control must track Result<int>");
+
+EPCD_BENCH_NOINLINE inline WidePlain wide_plain_leaf(bool fail) noexcept {
+    if (fail || injected_failure("epcd/leaf")) return WidePlain{bench_error_value, 0, {}};
+    return WidePlain{0, 7, {}};
+}
+
+EPCD_BENCH_NOINLINE inline WidePlain wide_plain_chain(int depth, bool fail) noexcept {
+    if (depth == 0) return wide_plain_leaf(fail);
+    const WidePlain result = wide_plain_chain(depth - 1, fail);
+    return result;
+}
+
+// ---------------------------------------------------------------------------
+// Value-or-error API with a small payload (8 bytes, no error identity)
+//
+// optional<int> keeps the value-or-error shape but is only 8 bytes, so it
+// separates API shape from object size.
+// ---------------------------------------------------------------------------
+
+EPCD_BENCH_NOINLINE inline std::optional<int> optional_leaf(bool fail) noexcept {
+    if (fail || injected_failure("epcd/leaf")) return std::nullopt;
+    return 7;
+}
+
+EPCD_BENCH_NOINLINE inline std::optional<int> optional_chain(int depth, bool fail) noexcept {
+    if (depth == 0) return optional_leaf(fail);
+    const std::optional<int> result = optional_chain(depth - 1, fail);
+    if (!result) return std::nullopt;
+    return *result;
 }
 
 // ---------------------------------------------------------------------------
