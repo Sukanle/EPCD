@@ -59,20 +59,27 @@ int run_exception(int depth, bool fail) {
     }
 }
 
+int run_erased_rich(int depth, bool) {
+    const skl::epcd::ErasedError error = epcd_bench::erased_rich_chain(depth);
+    return error.to_error().value;
+}
+
 struct Scheme final {
     const char *name;
     Runner run;
+    bool failure_only;
 };
 
 constexpr Scheme schemes[] = {
-    {            "plain",             &run_plain},
-    {            "errno",             &run_errno},
-    {   "std_error_code",    &run_std_error_code},
-    {      "epcd_status",       &run_epcd_status},
-    {"epcd_typed_status", &run_epcd_typed_status},
-    {      "epcd_result",       &run_epcd_result},
-    {    "boost_outcome",     &run_boost_outcome},
-    {        "exception",         &run_exception},
+    {            "plain",             &run_plain, false},
+    {            "errno",             &run_errno, false},
+    {   "std_error_code",    &run_std_error_code, false},
+    {      "epcd_status",       &run_epcd_status, false},
+    {"epcd_typed_status", &run_epcd_typed_status, false},
+    {      "epcd_result",       &run_epcd_result, false},
+    {    "boost_outcome",     &run_boost_outcome, false},
+    {        "exception",         &run_exception, false},
+    {      "erased_rich",       &run_erased_rich,  true},
 };
 
 template<class T>
@@ -152,6 +159,7 @@ int main() {
 
     for (const Scheme &scheme : schemes) {
         for (const Case &test : cases) {
+            if (scheme.failure_only && !test.fail) continue;
             const auto values = measure(scheme.run, test.depth, test.fail, samples, batch);
             print_row(scheme.name, test.depth, test.fail, values);
         }

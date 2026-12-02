@@ -1,5 +1,10 @@
 build/
 compile_commands.json
+*.user
+
+__pycache__/
+*.pyc
+
 .cache/
 
 # FetchContent dependency checkout: keep the README, ignore its contents.

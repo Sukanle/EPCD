@@ -8,6 +8,13 @@
 
 #include <boost/outcome/result.hpp>
 
+#if defined(EPCD_BENCH_WITH_FIU)
+#  ifndef FIU_ENABLE
+#    define FIU_ENABLE 1
+#  endif
+#  include <fiu.h>
+#endif
+
 #include "SKL/EPCD/EPCD.h"
 
 // Shared workloads for the first benchmark pass. Every scheme performs the same
@@ -45,12 +52,21 @@ struct BenchException final {
     int code;
 };
 
+inline bool injected_failure(const char *name) noexcept {
+#if defined(EPCD_BENCH_WITH_FIU)
+    return fiu_fail(name) != 0;
+#else
+    (void)name;
+    return false;
+#endif
+}
+
 // ---------------------------------------------------------------------------
 // Plain return code (absolute lower bound)
 // ---------------------------------------------------------------------------
 
 EPCD_BENCH_NOINLINE inline int plain_leaf(int &out, bool fail) noexcept {
-    if (fail) return bench_error_value;
+    if (fail || injected_failure("epcd/leaf")) return bench_error_value;
     out = 7;
     return 0;
 }
@@ -65,7 +81,7 @@ EPCD_BENCH_NOINLINE inline int plain_chain(int depth, bool fail, int &out) noexc
 // ---------------------------------------------------------------------------
 
 EPCD_BENCH_NOINLINE inline int errno_leaf(int &out, bool fail) noexcept {
-    if (fail) {
+    if (fail || injected_failure("epcd/leaf")) {
         errno = bench_error_value;
         return -1;
     }
@@ -84,7 +100,7 @@ EPCD_BENCH_NOINLINE inline int errno_chain(int depth, bool fail, int &out) noexc
 // ---------------------------------------------------------------------------
 
 EPCD_BENCH_NOINLINE inline std::error_code ec_leaf(int &out, bool fail) noexcept {
-    if (fail) return error_code();
+    if (fail || injected_failure("epcd/leaf")) return error_code();
     out = 7;
     return {};
 }
@@ -99,7 +115,7 @@ EPCD_BENCH_NOINLINE inline std::error_code ec_chain(int depth, bool fail, int &o
 // ---------------------------------------------------------------------------
 
 EPCD_BENCH_NOINLINE inline skl::epcd::Status epcd_status_leaf(int &out, bool fail) noexcept {
-    if (fail) return skl::epcd::make_error(bench_domain, bench_error_value);
+    if (fail || injected_failure("epcd/leaf")) return skl::epcd::make_error(bench_domain, bench_error_value);
     out = 7;
     return skl::epcd::Status::success();
 }
@@ -116,7 +132,8 @@ EPCD_BENCH_NOINLINE inline skl::epcd::Status epcd_status_chain(int depth, bool f
 // ---------------------------------------------------------------------------
 
 EPCD_BENCH_NOINLINE inline BenchError_status epcd_typed_status_leaf(int &out, bool fail) noexcept {
-    if (fail) return BenchError_status{epcd_bench::make_basic_error(BenchError::failure)};
+    if (fail || injected_failure("epcd/leaf"))
+        return BenchError_status{epcd_bench::make_basic_error(BenchError::failure)};
     out = 7;
     return BenchError_status::success();
 }
@@ -133,7 +150,7 @@ EPCD_BENCH_NOINLINE inline BenchError_status epcd_typed_status_chain(int depth, 
 // ---------------------------------------------------------------------------
 
 EPCD_BENCH_NOINLINE inline skl::epcd::Result<int> epcd_result_leaf(bool fail) noexcept {
-    if (fail) return skl::epcd::make_error(bench_domain, bench_error_value);
+    if (fail || injected_failure("epcd/leaf")) return skl::epcd::make_error(bench_domain, bench_error_value);
     return 7;
 }
 
@@ -151,7 +168,7 @@ EPCD_BENCH_NOINLINE inline skl::epcd::Result<int> epcd_result_chain(int depth, b
 using BoostResult = boost::outcome_v2::result<int, std::error_code>;
 
 EPCD_BENCH_NOINLINE inline BoostResult boost_result_leaf(bool fail) noexcept {
-    if (fail) return error_code();
+    if (fail || injected_failure("epcd/leaf")) return error_code();
     return 7;
 }
 
@@ -163,11 +180,73 @@ EPCD_BENCH_NOINLINE inline BoostResult boost_result_chain(int depth, bool fail) 
 }
 
 // ---------------------------------------------------------------------------
+// ErasedError with a rich pointer payload (failure-only)
+// ---------------------------------------------------------------------------
+
+struct RichPayload final {
+    skl::epcd::ErrorValue value;
+    const char *text;
+};
+
+inline constexpr skl::epcd::DomainId rich_domain = skl::epcd::domain::usr_party_begin + 0X456;
+inline RichPayload rich_payload{bench_error_value, "rich benchmark failure"};
+
+inline skl::epcd::DomainId rich_domain_id(const void *) noexcept { return rich_domain; }
+
+inline uint32_t rich_name(const void *, char *buffer, uint32_t capacity) noexcept {
+    return skl::epcd::write_text("RICH", buffer, capacity);
+}
+
+inline uint32_t rich_message(const void *, skl::epcd::ErasedPayload payload, char *buffer, uint32_t capacity) noexcept {
+    const auto *rich = reinterpret_cast<const RichPayload *>(payload);
+    return skl::epcd::write_text(rich != nullptr ? rich->text : nullptr, buffer, capacity);
+}
+
+inline bool rich_condition(const void *, skl::epcd::ErasedPayload, skl::epcd::DomainId *condition_domain,
+    skl::epcd::ErrorValue *condition_value) noexcept {
+    const auto condition = skl::epcd::make_condition(skl::epcd::GenericCondition::timed_out);
+    *condition_domain = condition.domain;
+    *condition_value = condition.value;
+    return true;
+}
+
+inline bool rich_equivalent(const void *, skl::epcd::ErasedPayload, skl::epcd::ErrorCondition condition) noexcept {
+    return condition == skl::epcd::make_condition(skl::epcd::GenericCondition::timed_out);
+}
+
+inline skl::epcd::Error rich_to_error(const void *, skl::epcd::ErasedPayload payload) noexcept {
+    const auto *rich = reinterpret_cast<const RichPayload *>(payload);
+    return skl::epcd::make_error(rich_domain, rich != nullptr ? rich->value : 0);
+}
+
+inline const skl::epcd::ErasedDomainVTable rich_vtable{
+    sizeof(skl::epcd::ErasedDomainVTable),
+    skl::epcd::erased_domain_vtable_version,
+    &rich_domain_id,
+    &rich_name,
+    &rich_message,
+    &rich_condition,
+    &rich_equivalent,
+    &rich_to_error,
+};
+
+inline const skl::epcd::ErasedDomain rich_erased_domain{&rich_vtable, nullptr};
+
+EPCD_BENCH_NOINLINE inline skl::epcd::ErasedError erased_rich_leaf() noexcept {
+    return skl::epcd::ErasedError{rich_erased_domain, reinterpret_cast<skl::epcd::ErasedPayload>(&rich_payload)};
+}
+
+EPCD_BENCH_NOINLINE inline skl::epcd::ErasedError erased_rich_chain(int depth) noexcept {
+    if (depth == 0) return erased_rich_leaf();
+    return erased_rich_chain(depth - 1);
+}
+
+// ---------------------------------------------------------------------------
 // Dynamic exceptions
 // ---------------------------------------------------------------------------
 
 EPCD_BENCH_NOINLINE inline int exception_leaf(bool fail) {
-    if (fail) throw BenchException{bench_error_value};
+    if (fail || injected_failure("epcd/leaf")) throw BenchException{bench_error_value};
     return 7;
 }
 

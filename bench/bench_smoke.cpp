@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cerrno>
+#include <string>
 
 #include "bench_workloads.h"
 
@@ -75,6 +76,17 @@ TEST(BenchWorkloads, BoostOutcome) {
     const epcd_bench::BoostResult result = epcd_bench::boost_result_chain(10, true);
     EXPECT_FALSE(result);
     EXPECT_EQ(result.error().value(), epcd_bench::bench_error_value);
+}
+
+TEST(BenchWorkloads, ErasedRich) {
+    const ErasedError error = epcd_bench::erased_rich_chain(10);
+    EXPECT_TRUE(error.valid());
+    EXPECT_EQ(error.to_error().value, epcd_bench::bench_error_value);
+
+    char message[64] = {};
+    EXPECT_GT(error.message(message, sizeof(message)), 0u);
+    EXPECT_EQ(std::string(message), "rich benchmark failure");
+    EXPECT_TRUE(error == GenericCondition::timed_out);
 }
 
 TEST(BenchWorkloads, Exception) {

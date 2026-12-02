@@ -14,6 +14,10 @@ void configure(benchmark::Benchmark *benchmark) {
         ->ArgNames({"depth", "failure"});
 }
 
+void configure_failure(benchmark::Benchmark *benchmark) {
+    benchmark->Args({0, 1})->Args({10, 1})->Args({100, 1})->Args({1'000, 1})->ArgNames({"depth", "failure"});
+}
+
 int depth(benchmark::State &state) { return static_cast<int>(state.range(0)); }
 bool failure(benchmark::State &state) { return state.range(1) != 0; }
 
@@ -85,6 +89,26 @@ void BM_boost_outcome(benchmark::State &state) {
     }
 }
 BENCHMARK(BM_boost_outcome)->Apply(configure);
+
+void BM_erased_rich(benchmark::State &state) {
+    const int call_depth = depth(state);
+    for (auto _ : state) {
+        auto error = epcd_bench::erased_rich_chain(call_depth);
+        benchmark::DoNotOptimize(error);
+    }
+}
+BENCHMARK(BM_erased_rich)->Apply(configure_failure);
+
+void BM_erased_rich_message(benchmark::State &state) {
+    char buffer[64] = {};
+    for (auto _ : state) {
+        const auto error = epcd_bench::erased_rich_leaf();
+        uint32_t length = error.message(buffer, sizeof(buffer));
+        benchmark::DoNotOptimize(length);
+        benchmark::DoNotOptimize(buffer[0]);
+    }
+}
+BENCHMARK(BM_erased_rich_message);
 
 void BM_exception(benchmark::State &state) {
     const int call_depth = depth(state);
