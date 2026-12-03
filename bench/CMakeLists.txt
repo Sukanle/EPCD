@@ -27,6 +27,23 @@ epcd_add_bench(bench_mixed benchmark::benchmark_main)
 epcd_add_bench(bench_tail)
 epcd_add_bench(bench_smoke GTest::gtest_main)
 
+# Keep assertions active in the smoke tests even in Release builds. The death
+# tests in bench_smoke verify that invalid Result access is diagnosed instead of
+# returning a silent garbage value. Other benchmark targets stay NDEBUG.
+if(MSVC)
+    target_compile_options(bench_smoke PRIVATE /UNDEBUG)
+else()
+    target_compile_options(bench_smoke PRIVATE -UNDEBUG)
+endif()
+
+# Portable fault injection. This is the Windows-friendly counterpart to
+# bench_fiu: it has no external dependency and keeps the same epcd/leaf point.
+add_executable(bench_fault ${CMAKE_CURRENT_SOURCE_DIR}/bench_fault.cpp)
+target_link_libraries(bench_fault PRIVATE epcd_bench_common benchmark::benchmark)
+target_compile_definitions(bench_fault PRIVATE EPCD_BENCH_WITH_PORTABLE_FAULT=1)
+target_compile_features(bench_fault PRIVATE cxx_std_17)
+set_target_properties(bench_fault PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
     pkg_check_modules(LIBFIU QUIET libfiu)

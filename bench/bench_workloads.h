@@ -13,6 +13,12 @@
 #    define FIU_ENABLE 1
 #  endif
 #  include <fiu.h>
+#elif defined(EPCD_BENCH_WITH_PORTABLE_FAULT)
+namespace epcd_bench {
+// Defined by bench_fault.cpp. The portable injector has no external
+// dependency and is used on platforms where libfiu is unavailable (Windows).
+[[nodiscard]] bool portable_fault_fail(const char *point) noexcept;
+}   // namespace epcd_bench
 #endif
 
 #include "SKL/EPCD/EPCD.h"
@@ -55,6 +61,8 @@ struct BenchException final {
 inline bool injected_failure(const char *name) noexcept {
 #if defined(EPCD_BENCH_WITH_FIU)
     return fiu_fail(name) != 0;
+#elif defined(EPCD_BENCH_WITH_PORTABLE_FAULT)
+    return portable_fault_fail(name);
 #else
     (void)name;
     return false;
