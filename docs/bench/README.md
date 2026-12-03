@@ -73,7 +73,7 @@ Linux 上 typed / `Status` 与纯返回码几乎同斜率；Windows 上由于深
 - **绝对成本**：Windows 的深层递归 `plain` 比 Linux 慢约 6×；但异常每层 unwind 反而更低（约 49 ns vs 93 ns）。跨平台结论必须用各自平台的比值，而不是把 Linux 的 ns 直接搬过去。
 - **`errno`**：Windows 的 TLS 访问在 depth 0 约 11 ns，Linux 约 5–6 ns。`errno` 在 Windows 上不是廉价方案。
 - **浅深度的 16B/24B 成本**：Windows 的 `Status` / `std::error_code` / `Result` 在 depth 10 约 11–14 ns，而 4B 的 `plain` / typed 约 4–5 ns；Linux 上差距小得多。
-- **深递归双 regime**：Windows 同一 binary 的 `plain` / typed 会落到约 0.9 µs 或约 5.5 µs（depth 1000），TSC 频率固定，疑似返回地址预测/代码布局；Linux 文档中没有观察到同量级分裂。Windows 结论应以慢 regime 为保守值。
+- **深递归双 regime**：Windows 同一 binary 的 `plain` / typed 会落到约 0.9 µs 或约 5.5 µs（depth 1000），TSC 频率固定；`bench_regime` 的循环传播对照显示错误处理本身稳定在约 0.38–0.39 ns/step，慢 regime 多出的约 4.6 ns/frame 与每层一次返回预测失败的成本吻合。Linux 文档中没有观察到同量级分裂。Windows 结论应以慢 regime 为保守值。
 - **失败率曲线**：Linux 的 `plain` / typed 在 0–100% 基本平坦；Windows 呈 U 形（0% 约 4.6 ns，1–90% 约 10.8 ns，100% 约 5.5 ns），最坏点是混合比例的分支预测失败，而不是 100% 失败。
 - **尾部**：Windows 的 P99 更容易受调度/中断影响；`bench_tail` 的 P50 稳定，但 P99 需要多次运行并保留原始分布。
 
@@ -94,7 +94,7 @@ Linux 上 typed / `Status` 与纯返回码几乎同斜率；Windows 上由于深
 - `bench_mixed` 固定 depth=10，还没有做每个深度的失败率曲线。
 - Provider / registry / SICU 翻译、`message()` 独立基准仍未进入热路径。
 - CPU 频率已设 performance，但未隔离 SMT/中断/其他负载；Windows 的 P99 仍包含调度噪声。
-- Windows 深递归双 regime 尚未从 PMU/代码布局层面完全归因；可增加“循环传播”对照 benchmark，把调用/返回预测成本与错误处理成本分离。
+- Windows 深递归双 regime 已通过 `bench_regime` 的循环传播对照定位到 call/return 预测侧，但具体触发条件（ASLR、预测器状态或调度）仍需 PMU/更细的代码布局实验确认。
 
 ## 7. 复现入口
 

@@ -25,6 +25,7 @@ endfunction()
 epcd_add_bench(bench_models benchmark::benchmark_main)
 epcd_add_bench(bench_mixed benchmark::benchmark_main)
 epcd_add_bench(bench_tail)
+epcd_add_bench(bench_regime)
 epcd_add_bench(bench_smoke GTest::gtest_main)
 
 # Keep assertions active in the smoke tests even in Release builds. The death

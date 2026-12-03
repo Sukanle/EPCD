@@ -69,6 +69,7 @@ cmake --build build/BenchC -j
 | `bench_mixed`            | 0–100% failure-rate sweep at depth 10               |
 | `bench_fiu`              | optional libfiu injection at `epcd/leaf`            |
 | `bench_fault`            | portable injection at `epcd/leaf` (Windows-friendly) |
+| `bench_regime`           | recursive vs loop propagation and caller stack shift |
 
 Each benchmark uses the same recursive call chain and the same leaf error. Depth is runtime recursion with `noinline` frames and `-fno-optimize-sibling-calls`.
 
@@ -91,6 +92,25 @@ The first version uses a fixed batch (8 operations) per sample and stores the pe
 - `bench_mixed` uses a fixed depth of 10.
 - `bench_fiu` is only built when `libfiu` is found by `pkg-config`.
 
+
+## Regime control
+
+`bench_regime` separates deep call/return cost from error-handling cost:
+
+- `recursive`: the normal deep `plain_chain` with a runtime failure flag.
+- `loop-plain` / `loop-typed` / `loop-result`: the same number of error checks and
+  copies, but the call stack stays at depth 1.
+- `shift`: deep recursion with a caller-controlled stack offset.
+
+```sh
+./build/Bench/bin/bench_regime --mode recursive --depth 1000 --reps 200 --cpu 2
+./build/Bench/bin/bench_regime --mode loop-plain --depth 1000 --reps 200 --cpu 2
+./build/Bench/bin/bench_regime --mode loop-result --depth 1000 --reps 200 --cpu 2
+./build/Bench/bin/bench_regime --mode shift --depth 1000 --shift 4096 --cpu 2
+```
+
+The output is per-frame/per-step `ns` and TSC ticks, so the loop modes can be
+compared directly with the recursive depth gradient.
 
 ## Windows
 

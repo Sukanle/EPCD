@@ -208,13 +208,47 @@ depth 1000、失败路径、CPU 中位数：
 
 因此本文的固定失败表采用**慢 regime**作为保守值；如果只报快 regime，会高估值模型相对异常的优势。复现时应跑多个独立进程，报告 min/max，而不是只跑一次。
 
+### 9.1 循环传播对照：把错误处理与 call/return 分开
+
+新增 `bench_regime` 目标，用相同的错误检查和复制次数，对比“深层递归”与“固定深度循环”：
+
+```powershell
+./build/BenchWin/bin/bench_regime.exe --mode recursive --depth 1000 --reps 200 --cpu 2
+./build/BenchWin/bin/bench_regime.exe --mode loop-plain --depth 1000 --reps 200 --cpu 2
+./build/BenchWin/bin/bench_regime.exe --mode loop-typed --depth 1000 --reps 200 --cpu 2
+./build/BenchWin/bin/bench_regime.exe --mode loop-result --depth 1000 --reps 200 --cpu 2
+./build/BenchWin/bin/bench_regime.exe --mode shift --depth 1000 --shift 4096 --cpu 2
+```
+
+CPU 2、depth 1000、10 次独立进程的结果：
+
+| mode         | 中位数 ns / frame | 最小 / 最大 | 说明                         |
+| ------------ | ----------------: | ----------: | ---------------------------- |
+| `recursive`  |             0.895 | 0.894–5.482 | 9 次快 regime，1 次慢 regime |
+| `loop-plain` |             0.384 | 0.384–0.385 | 稳定                         |
+| `loop-typed` |             0.391 | 0.391–0.391 | 稳定                         |
+| `loop-result`|             7.248 | 7.237–7.540 | 稳定，24B 复制成本主导       |
+
+另外 60 次 `recursive` 运行的分布是 **25 次快 / 35 次慢**，中位数分别为 0.896 / 5.459 ns/frame。进一步对照：
+
+- P-core 的实测频率在快慢两种运行中都在约 5.3–5.9 GHz，E-core 约 2.1 GHz；**不是频率差异**。
+- 在 `shift` 模式下把调用者栈偏移从 0 改到 4096 字节，慢 regime 仍是约 5.45–5.47 ns/frame，**栈偏移没有改变模式**。
+- 60 次运行的栈地址低 16 位与快/慢没有明显对应关系；`code_address` 在该构建中固定，**也不是代码 ASLR**。
+- `loop-result` 没有出现双 regime；双 regime 主要出现在 4B 小对象递归路径。`loop-result` 每步还包含一次额外的 `Result` 构造/复制，因此它的绝对值高于递归 `Result`，只用于观察稳定性，不与递归路径做绝对比较。
+
+解释：
+
+- 错误处理逻辑本身是稳定的：4B 的 loop 每步约 0.38–0.39 ns，`Result` 每步约 7.25 ns。
+- 深层递归在快 regime 下每层只比 loop 多约 0.5 ns；慢 regime 下多出约 4.6–5.1 ns，约等于 3.4 GHz 下 15–17 个 cycle，**与每层一次返回预测失败的成本吻合**。
+- 因此 6× 差异更可能来自 call/return 预测状态，而不是 `Status`/`Result` 的错误检查或复制逻辑。具体触发条件仍未用 PMU 证明；Windows 上没有可直接使用的 branch-misses 计数器。
+
 ## 10. 当前限制与下一步
 
 - Windows 没有 libfiu/sysfail；本轮只有便携的库级注入，没有 syscall/OOM 资源耗尽专项。
 - 没有 `perf stat` 的 branch-misses / cycles / instructions；`xperf`/WPR 可用，但本轮未接入。需要 PMU 数据时应使用 Intel PCM 或 VTune。
 - 已关闭 SMT 并绑定 P-core，但未隔离中断/后台负载；P99 仍会受 Windows 调度影响。
 - `bench_mixed` 仍固定 depth=10，没有做每个深度的失败率曲线；这是下一步第 6 项。
-- 深层递归双 regime 尚未从 PMU/代码布局层面完全归因；可考虑增加“循环传播”对照 benchmark，把 call/return 预测成本与错误处理成本分离。
+- 已增加 `bench_regime` 的循环传播对照，确认双 regime 主要来自 call/return 预测而不是错误处理逻辑；但快/慢模式的**具体触发条件**仍未用 PMU/代码布局完全归因。
 - Provider / registry / SICU 翻译、`message()` 独立基准仍未进入本轮热路径测试。
 
 ## 11. 产物位置
