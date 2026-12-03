@@ -34,8 +34,7 @@ uint32_t static_category_name(const void *self, char *buffer, uint32_t capacity)
     return write_text(domain != nullptr ? domain->name : nullptr, buffer, capacity);
 }
 
-uint32_t static_category_message(
-    const void *self, ErrorValue value, char *buffer, uint32_t capacity) noexcept {
+uint32_t static_category_message(const void *self, ErrorValue value, char *buffer, uint32_t capacity) noexcept {
     const StaticDomainDescriptor *domain = static_domain(self);
     return write_text(domain != nullptr ? message(*domain, value) : nullptr, buffer, capacity);
 }

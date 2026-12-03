@@ -2,16 +2,15 @@
 
 ## Legacy flat layout (before this change)
 
-| Range | Owner | Notes |
-| --- | --- | --- |
-| `0x0000'0000'0000'0000` | invalid | never a domain |
-| `0x0000'0000'0000'0001` - `0x00FF` | EPCD built-ins | unchanged |
-| `0x0000'0000'0000'0100` - `0xFFFF` | SKL ecosystem | flat range, no module ownership |
-| `0x0000'0000'0001'0000` - `0x7FFF'FFFF'FFFF'FFFF` | user/plugin | flat range |
-| `0x8000'0000'0000'0000` - `0xFFFF'FFFF'FFFF'FFFF` | reserved | never portable |
+| Range                                             | Owner          | Notes                           |
+| ------------------------------------------------- | -------------- | ------------------------------- |
+| `0x0000'0000'0000'0000`                           | invalid        | never a domain                  |
+| `0x0000'0000'0000'0001` - `0x00FF`                | EPCD built-ins | unchanged                       |
+| `0x0000'0000'0000'0100` - `0xFFFF`                | SKL ecosystem  | flat range, no module ownership |
+| `0x0000'0000'0001'0000` - `0x7FFF'FFFF'FFFF'FFFF` | user/plugin    | flat range                      |
+| `0x8000'0000'0000'0000` - `0xFFFF'FFFF'FFFF'FFFF` | reserved       | never portable                  |
 
-The flat SKL range did not say which module owned which number. That is exactly
-the part EPCD no longer manages.
+The flat SKL range did not say which module owned which number. That is exactly the part EPCD no longer manages.
 
 ## New mask layout
 
@@ -54,30 +53,22 @@ old:  0x0100 + local
 new:  make_skl_domain(<module-owned id>, local)
 ```
 
-The `local` value is the module's own domain selector. The module ID is chosen
-and documented by that module; EPCD does not assign it. Error **values** inside
-a domain are not part of `DomainId` and do not change during this migration.
+The `local` value is the module's own domain selector. The module ID is chosen and documented by that module; EPCD does not assign it. Error **values** inside a domain are not part of `DomainId` and do not change during this migration.
 
 Examples (module IDs are illustrative only):
 
-| Owner | Module id | Local id | `DomainId` |
-| --- | --- | --- | --- |
-| WCAS | `<wcas-owned>` | `0x0001` | `make_skl_domain(<wcas-owned>, 0x0001)` |
-| ABIX | `<abix-owned>` | `0x0001` | `make_skl_domain(<abix-owned>, 0x0001)` |
+| Owner | Module id      | Local id | `DomainId`                              |
+| ----- | -------------- | -------- | --------------------------------------- |
+| WCAS  | `<wcas-owned>` | `0x0001` | `make_skl_domain(<wcas-owned>, 0x0001)` |
+| ABIX  | `<abix-owned>` | `0x0001` | `make_skl_domain(<abix-owned>, 0x0001)` |
 
-EPCD built-ins are unchanged: `core = 1`, `condition = 2`, `std_compat = 3`,
-`diagnostic = 4`.
+EPCD built-ins are unchanged: `core = 1`, `condition = 2`, `std_compat = 3`, `diagnostic = 4`.
 
 ## Rules
 
-- EPCD does not maintain a module-ID registry. The SKL ecosystem must agree on
-  module-ID ownership outside EPCD; EPCD only reserves the mask and provides
-  `make_skl_domain`.
-- Do not reuse an old flat SKL ID as a new module-local ID without recording the
-  mapping in the owning module.
-- A module ID is unique within the SKL ecosystem; local IDs are unique within
-  that module.
+- EPCD does not maintain a module-ID registry. The SKL ecosystem must agree on module-ID ownership outside EPCD; EPCD only reserves the mask and provides `make_skl_domain`.
+- Do not reuse an old flat SKL ID as a new module-local ID without recording the mapping in the owning module.
+- A module ID is unique within the SKL ecosystem; local IDs are unique within that module.
 - Owner kinds `3..7` are unassigned and must not be used as provider descriptors.
 - Released IDs are permanent. A new meaning needs a new ID.
-- The reserved owner kinds (`8..15`) are never persisted or compared across
-  builds.
+- The reserved owner kinds (`8..15`) are never persisted or compared across builds.

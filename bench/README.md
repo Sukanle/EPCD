@@ -74,6 +74,8 @@ cmake --build build/BenchC -j
 | `BM_erased_rich_message` | rich-payload message lookup                           |
 | `bench_mixed`            | 0–100% failure-rate sweep at depth 10                 |
 | `bench_fiu`              | optional libfiu injection at `epcd/leaf`              |
+| `bench_fault`            | portable injection at `epcd/leaf` (Windows-friendly)  |
+| `bench_regime`           | recursive vs loop propagation and caller stack shift  |
 | `bench_features`         | provider, registry, ABIX proxy and cross-module costs |
 
 `bench_features` covers the non-hot-path features:
@@ -85,7 +87,7 @@ cmake --build build/BenchC -j
 - `Error` copied across a `noinline` module-style boundary;
 - `format_error_code` fallback when no provider is registered.
 
-Each benchmark uses the same recursive call chain and the same leaf error. Depth is runtime recursion with `noinline` frames and `-fno-optimize-sibling-calls`.
+Unless noted, each benchmark uses the same recursive call chain and the same leaf error. Depth is runtime recursion with `noinline` frames and `-fno-optimize-sibling-calls`. `bench_features` exercises boundary operations directly, and `bench_regime` uses loop modes to separate call/return cost from error-handling cost.
 
 ## Output columns
 
@@ -107,3 +109,43 @@ scheme,depth,failure,batch,p50_ns,p90_ns,p99_ns,p999_ns,max_ns,mean_ns
 - Depth < 100 tail rows are batch-averaged; do not read them as cycle-exact per-call percentiles.
 - `bench_mixed` uses a fixed depth of 10.
 - `bench_fiu` is only built when `libfiu` is found by `pkg-config`.
+
+## Regime control
+
+`bench_regime` separates deep call/return cost from error-handling cost:
+
+- `recursive`: the normal deep `plain_chain` with a runtime failure flag.
+- `loop-plain` / `loop-typed` / `loop-result`: the same number of error checks and copies, but the call stack stays at depth 1.
+- `shift`: deep recursion with a caller-controlled stack offset.
+
+```sh
+./build/Bench/bin/bench_regime --mode recursive --depth 1000 --reps 200 --cpu 2
+./build/Bench/bin/bench_regime --mode loop-plain --depth 1000 --reps 200 --cpu 2
+./build/Bench/bin/bench_regime --mode loop-result --depth 1000 --reps 200 --cpu 2
+./build/Bench/bin/bench_regime --mode shift --depth 1000 --shift 4096 --cpu 2
+```
+
+The output is per-frame/per-step `ns` and TSC ticks, so the loop modes can be compared directly with the recursive depth gradient.
+
+## Windows
+
+Windows has no libfiu package, so the suite also provides `bench_fault`, a portable injector with the same `epcd/leaf` point. It is controlled by `EPCD_BENCH_FAULT_RATE=0..100` and has no external dependency. The full Windows results and the deep-recursion fast/slow regimes are documented in `docs/bench/windows.md`.
+
+```powershell
+cmake -S . -B build/BenchWin -G Ninja `
+  -DCMAKE_BUILD_TYPE=Release `
+  -DEPCD_BUILD_BENCHMARKS=ON `
+  -DEPCD_BUILD_TESTS=ON `
+  -DEPCD_BUILD_INTERFACE=OFF
+cmake --build build/BenchWin -j 8
+
+# Build, run ctest, pin to a P-core, run 3 process repetitions and tail summary
+python scripts/run_bench.py --build-dir build/BenchWin --cpu 6 --repetitions 3
+
+# Portable fault injection (100% and 0% via the environment variable)
+$env:EPCD_BENCH_FAULT_RATE = "100"
+./build/BenchWin/bin/bench_fault.exe --benchmark_min_time=0.2s --benchmark_repetitions=3
+Remove-Item Env:\EPCD_BENCH_FAULT_RATE
+```
+
+`bench_smoke` is built with assertions enabled (`-UNDEBUG`) so its death tests verify that invalid `Result` access aborts instead of returning a value from the inactive arm.

@@ -113,4 +113,120 @@ TEST(BenchWorkloads, Exception) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Error-path smoke coverage
+//
+// These tests exercise the transitions that ordinary business-logic tests tend
+// to miss: deep propagation, identity preservation, handling an error while
+// already handling one, and invalid value/error access.
+// ---------------------------------------------------------------------------
+
+TEST(BenchErrorPaths, PropagationPreservesIdentityAcrossDepths) {
+    for (const int depth : {0, 1, 10, 100, 1'000}) {
+        SCOPED_TRACE(depth);
+        const Error expected = make_error(epcd_bench::bench_domain, epcd_bench::bench_error_value);
+        int out = 0;
+
+        const Status status = epcd_bench::epcd_status_chain(depth, true, out);
+        EXPECT_TRUE(status.failed());
+        EXPECT_EQ(status.error(), expected);
+
+        const epcd_bench::BenchError_status typed = epcd_bench::epcd_typed_status_chain(depth, true, out);
+        EXPECT_TRUE(typed.failed());
+        EXPECT_EQ(typed.error(), epcd_bench::make_basic_error(epcd_bench::BenchError::failure));
+        EXPECT_EQ(typed.erase(), Status{expected});
+
+        const Result<int> result = epcd_bench::epcd_result_chain(depth, true);
+        EXPECT_FALSE(result);
+        EXPECT_EQ(result.error(), expected);
+
+        const epcd_bench::BoostResult boost = epcd_bench::boost_result_chain(depth, true);
+        EXPECT_FALSE(boost);
+        EXPECT_EQ(boost.error().value(), epcd_bench::bench_error_value);
+
+        const ErasedError erased = epcd_bench::erased_rich_chain(depth);
+        EXPECT_TRUE(erased.valid());
+        EXPECT_EQ(erased.to_error(), make_error(epcd_bench::rich_domain, epcd_bench::bench_error_value));
+
+        try {
+            (void)epcd_bench::exception_chain(depth, true);
+            FAIL() << "expected BenchException at depth " << depth;
+        } catch (const epcd_bench::BenchException &error) {
+            EXPECT_EQ(error.code, epcd_bench::bench_error_value);
+        }
+    }
+}
+
+TEST(BenchErrorPaths, ErrorValuesRoundTripThroughStatus) {
+    for (const ErrorValue value : {1u, 42u, 0x7fffffffu}) {
+        SCOPED_TRACE(value);
+        const Error error = make_error(epcd_bench::bench_domain, value);
+        EXPECT_TRUE(error.is_valid());
+        EXPECT_EQ(error.value, value);
+
+        const Status status{error};
+        EXPECT_TRUE(status.failed());
+        EXPECT_EQ(status.error(), error);
+    }
+}
+
+TEST(BenchErrorPaths, HandlingAnErrorCanReportANewError) {
+    const Error outer = make_error(epcd_bench::bench_domain, epcd_bench::bench_error_value);
+    const Error inner = make_error(epcd_bench::rich_domain, 7);
+
+    const auto handle = [&]() noexcept -> Status {
+        if (outer.is_valid()) return inner;
+        return Status::success();
+    };
+
+    const Status result = handle();
+    EXPECT_TRUE(result.failed());
+    EXPECT_EQ(result.error(), inner);
+}
+
+TEST(BenchErrorPaths, DefaultAndUninitializedStatesAreFailures) {
+    EXPECT_TRUE(Status{}.failed());
+    EXPECT_TRUE(Status{}.is_uninitialized());
+    EXPECT_FALSE(Status{}.ok());
+    EXPECT_EQ(Status{}.error(), uninitialized_error);
+
+    EXPECT_FALSE(Result<void>{}.has_value());
+    EXPECT_FALSE(static_cast<bool>(Result<void>{}));
+    EXPECT_EQ(Result<void>{}.error(), uninitialized_error);
+
+    EXPECT_TRUE(epcd_bench::BenchError_status{}.failed());
+    EXPECT_TRUE(epcd_bench::BenchError_status{}.is_uninitialized());
+    EXPECT_EQ(epcd_bench::BenchError_status{}.error().value(), 0u);
+}
+
+// assert() is intentionally active in this target (see bench/CMakeLists.txt).
+// These death tests verify that invalid access is diagnosed rather than
+// silently returning a value from the inactive union/variant arm.
+TEST(BenchErrorPathsDeath, ResultValueOnErrorAsserts) {
+    EXPECT_DEATH(
+        {
+            const Result<int> result{make_error(epcd_bench::bench_domain, epcd_bench::bench_error_value)};
+            (void)result.value();
+        },
+        "");
+}
+
+TEST(BenchErrorPathsDeath, ResultErrorOnSuccessAsserts) {
+    EXPECT_DEATH(
+        {
+            const Result<int> result{7};
+            (void)result.error();
+        },
+        "");
+}
+
+TEST(BenchErrorPathsDeath, ResultVoidValueOnErrorAsserts) {
+    EXPECT_DEATH(
+        {
+            Result<void> result{make_error(epcd_bench::bench_domain, epcd_bench::bench_error_value)};
+            result.value();
+        },
+        "");
+}
+
 }   // namespace
