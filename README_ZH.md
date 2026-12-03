@@ -13,32 +13,32 @@ EPCD（Error Plugins and Cross DLL）是 SKL 生态的错误身份层。它让�
 
 ## 当前 API
 
-| 头文件 | 内容 |
-| --- | --- |
-| `SKL/EPCD/Core/Domain.h` | `DomainId`、`ErrorValue`、owner 掩码、`DomainDescriptor` |
-| `SKL/EPCD/Core/Error.h` | `Error`、`make_error`、`uninitialized_error`；`Error` 永远表示失败 |
-| `SKL/EPCD/Core/ErasedError.h` | `ErasedError`、`ErasedDomain`、`ErasedDomainVTable`；进程内富错误中间层 |
-| `SKL/EPCD/Core/Status.h` | `Status`；默认未初始化失败，成功必须显式 `Status::success()` |
-| `SKL/EPCD/Core/Result.h` | `Result<T>`、`Result<void>`、`map`、`and_then`、`EPCD_TRY`、`EPCD_TRY_VOID` |
-| `SKL/EPCD/Core/Condition.h` | `GenericCondition`、`ErrorCondition`、`make_condition` |
-| `SKL/EPCD/Core/StaticDomain.h` | `StaticErrorInfo`、`StaticDomainDescriptor`、`BasicError`、`BasicStatus`、`EPCD_DEFINE_STATIC_DOMAIN` |
-| `SKL/EPCD/Core/CoreErrors.h` | EPCD 自身的 `CoreError` 表 |
-| `SKL/EPCD/Provider/ErrorCategory.h` | ABI 安全的 Provider vtable、`ErrorCategoryRef`、`write_text` |
-| `SKL/EPCD/Provider/StaticCategory.h` | `StaticCategory`，把静态域适配为 Provider ABI |
-| `SKL/EPCD/Interface/ErrorCategory.h` | ABIX `ErrorCategoryTraits`、方法表、`ErrorCategoryProxy` |
-| `SKL/EPCD/Interface/CategoryRegistry.h` | `CategoryRegistry`、`CategoryHandle`、模块绑定生命周期 |
-| `SKL/EPCD/EPCD.h` | Core/Provider 汇总头 |
-| `SKL/EPCD/Interface/Interface.h` | ABIX Interface 适配层汇总头 |
+| 头文件                                  | 内容                                                                                                  |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `SKL/EPCD/Core/Domain.h`                | `DomainId`、`ErrorValue`、owner 掩码、`DomainDescriptor`                                              |
+| `SKL/EPCD/Core/Error.h`                 | `Error`、`make_error`、`uninitialized_error`；`Error` 永远表示失败                                    |
+| `SKL/EPCD/Core/ErasedError.h`           | `ErasedError`、`ErasedDomain`、`ErasedDomainVTable`；进程内富错误中间层                               |
+| `SKL/EPCD/Core/Status.h`                | `Status`；默认未初始化失败，成功必须显式 `Status::success()`                                          |
+| `SKL/EPCD/Core/Result.h`                | `Result<T>`、`Result<void>`、`map`、`and_then`、`EPCD_TRY`、`EPCD_TRY_VOID`                           |
+| `SKL/EPCD/Core/Condition.h`             | `GenericCondition`、`ErrorCondition`、`make_condition`                                                |
+| `SKL/EPCD/Core/StaticDomain.h`          | `StaticErrorInfo`、`StaticDomainDescriptor`、`BasicError`、`BasicStatus`、`EPCD_DEFINE_STATIC_DOMAIN` |
+| `SKL/EPCD/Core/CoreErrors.h`            | EPCD 自身的 `CoreError` 表                                                                            |
+| `SKL/EPCD/Provider/ErrorCategory.h`     | ABI 安全的 Provider vtable、`ErrorCategoryRef`、`write_text`                                          |
+| `SKL/EPCD/Provider/StaticCategory.h`    | `StaticCategory`，把静态域适配为 Provider ABI                                                         |
+| `SKL/EPCD/Interface/ErrorCategory.h`    | ABIX `ErrorCategoryTraits`、方法表、`ErrorCategoryProxy`                                              |
+| `SKL/EPCD/Interface/CategoryRegistry.h` | `CategoryRegistry`、`CategoryHandle`、模块绑定生命周期                                                |
+| `SKL/EPCD/EPCD.h`                       | Core/Provider 汇总头                                                                                  |
+| `SKL/EPCD/Interface/Interface.h`        | ABIX Interface 适配层汇总头                                                                           |
 
 `EPCD::Core` 始终可用。`EPCD::Interface` 是 `STATIC` 目标，链接 `EPCD::Core` 并使用 ABIX 头文件；两者都通过 `find_package(EPCD CONFIG)` 导出。
 
 ### 源码布局
 
-| 路径 | 内容 |
-| --- | --- |
-| `include/SKL/EPCD/` | 公开头文件、模板和 `constexpr` 值 |
-| `src/SKL/EPCD/Provider/` | 非模板 Provider 实现 |
-| `src/SKL/EPCD/Interface/` | 非模板 ABIX Interface 适配实现 |
+| 路径                      | 内容                              |
+| ------------------------- | --------------------------------- |
+| `include/SKL/EPCD/`       | 公开头文件、模板和 `constexpr` 值 |
+| `src/SKL/EPCD/Provider/`  | 非模板 Provider 实现              |
+| `src/SKL/EPCD/Interface/` | 非模板 ABIX Interface 适配实现    |
 
 ## 语义
 
@@ -116,12 +116,9 @@ module ID 和 local ID 由所属模块选择，上面的值仅作示例；EPCD �
 - `Type_status`：`BasicStatus<Type_tag>`，同样只存 32-bit；
 - `make_basic_error(Type)` / `make_basic_status(Type)`；
 - `erase()` 在 API/ABI 边界转换为 16B `Error` / `Status`。
-- `erase_erased()` 转换为 16B 的进程内 `ErasedError`；`ErasedError::to_error()`
-  再转换为持久身份 `Error`。
+- `erase_erased()` 转换为 16B 的进程内 `ErasedError`；`ErasedError::to_error()` 再转换为持久身份 `Error`。
 
-`ErasedError` 是可选中间层：它保存 domain 指针 + `ErasedPayload`，可以承载
-运行时 domain 和指针 payload，但只在当前进程、当前对象生命周期内有效。它的
-domain 指针不会进入 `Error`；持久化、跨 DLL、共享内存只使用 16B `Error`。
+`ErasedError` 是可选中间层：它保存 domain 指针 + `ErasedPayload`，可以承载运行时 domain 和指针 payload，但只在当前进程、当前对象生命周期内有效。它的 domain 指针不会进入 `Error`；持久化、跨 DLL、共享内存只使用 16B `Error`。
 
 `BasicError` 的 domain 是编译期 tag，不占运行时空间：
 
@@ -133,8 +130,7 @@ static_assert(typed == GenericCondition::timed_out);  // Core 内静态域比较
 const Error erased = typed.erase();                   // 16B 边界形式
 ```
 
-`ErrorValue` 固定为 32-bit 枚举码，不是 payload；文件、行号、回溯等富上下文属于
-`Diagnostic` 层。
+`ErrorValue` 固定为 32-bit 枚举码，不是 payload；文件、行号、回溯等富上下文属于 `Diagnostic` 层。
 
 ### Result 的 monadic 操作
 
@@ -175,9 +171,7 @@ Result<int> checked = std::move(doubled).and_then(check_range);
 
 ## Interface 适配层
 
-头文件位于 `SKL/EPCD/Interface`，命名空间为 `skl::epcd::iface`。旧路径
-`SKL/EPCD/ABIX` 和旧目标 `EPCD::ABIX` 已统一改为 `Interface` 命名，避免让人误以为
-EPCD 实现了 ABIX。
+头文件位于 `SKL/EPCD/Interface`，命名空间为 `skl::epcd::iface`。旧路径 `SKL/EPCD/ABIX` 和旧目标 `EPCD::ABIX` 已统一改为 `Interface` 命名，避免让人误以为 EPCD 实现了 ABIX。
 
 `EPCD::Interface` 把 Provider ABI 的五个入口映射为 ABIX Interface 方法表（`ErrorCategoryTraits`）。它不是一个 ABIX 实现，而是 EPCD Provider 到 ABIX Interface 的适配器。
 
@@ -213,15 +207,14 @@ remove(domain) → begin_unload → wait_for_idle
 
 值类型通过编译期断言固定：
 
-| 类型 | 大小 | 对齐 | 字段 |
-| --- | --- | --- | --- |
-| `Error` | 16 | 8 | `domain` 偏移 0，`value` 偏移 8，尾部 4 字节填充 |
-| `Status` | 16 | 8 | `domain` 偏移 0，`value` 偏移 8，尾部 4 字节填充 |
-| `ErrorCondition` | 16 | 8 | `domain` 偏移 0，`value` 偏移 8，尾部 4 字节填充 |
-| `DomainDescriptor` | 24 | 8 | `domain` 偏移 0，`interface_hash` 偏移 8，`version` 偏移 16，`flags` 偏移 20 |
+| 类型               | 大小 | 对齐 | 字段                                                                         |
+| ------------------ | ---- | ---- | ---------------------------------------------------------------------------- |
+| `Error`            | 16   | 8    | `domain` 偏移 0，`value` 偏移 8，尾部 4 字节填充                             |
+| `Status`           | 16   | 8    | `domain` 偏移 0，`value` 偏移 8，尾部 4 字节填充                             |
+| `ErrorCondition`   | 16   | 8    | `domain` 偏移 0，`value` 偏移 8，尾部 4 字节填充                             |
+| `DomainDescriptor` | 24   | 8    | `domain` 偏移 0，`interface_hash` 偏移 8，`version` 偏移 16，`flags` 偏移 20 |
 
-序列化时必须写入命名字段，而不是直接写对象表示，避免尾部填充进入身份。
-`Result<T>` 是头文件便利类型，不属于跨 DLL ABI；跨 DLL 边界应传 `Error` 或 `Status`。
+序列化时必须写入命名字段，而不是直接写对象表示，避免尾部填充进入身份。`Result<T>` 是头文件便利类型，不属于跨 DLL ABI；跨 DLL 边界应传 `Error` 或 `Status`。
 
 ## 构建
 
@@ -240,8 +233,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEPCD_BUILD_BENCHMARKS=ON
 cmake --build build -j
 ```
 
-详见 [`bench/README.md`](bench/README.md)；第一轮结果与分析见
-[`docs/bench/README.md`](docs/bench/README.md)。
+详见 [`bench/README.md`](bench/README.md)；第一轮结果与分析见 [`docs/bench/README.md`](docs/bench/README.md)。
 
 ### 构建目标
 
@@ -263,22 +255,14 @@ SKL 底层生态（ABIX、EPCD 及后续基础库）共享一个构建变量：
 规则：
 
 - `SKL_RUNTIME_PROFILE` 是**底层生态全局变量**，不是应用层变量。
-- 任意底层组件设置它，都会覆盖同一构建树中的全部底层组件；不允许 ABIX 与 EPCD
-  使用不同的 profile。profile 在配置阶段解析，修改后需要重新配置并重建涉及的
-  底层组件。
+- 任意底层组件设置它，都会覆盖同一构建树中的全部底层组件；不允许 ABIX 与 EPCD 使用不同的 profile。profile 在配置阶段解析，修改后需要重新配置并重建涉及的底层组件。
 - 应用层使用自己的 profile 变量，在消费 SKL 时映射到 `SKL_RUNTIME_PROFILE`。
-- `ABIX_RUNTIME_PROFILE=default|c` 仍作为兼容输入接受，但会被映射到
-  `SKL_RUNTIME_PROFILE`；`default` 等价于 `stl`。
-- `EPCD::Core` 会继承 `SKL_EPCD_PROFILE_C` 或 `SKL_EPCD_USE_STL`；
-  `c` profile 下 `Result<T>` 使用自定义 tagged union，不再包含 `<variant>`。
+- `ABIX_RUNTIME_PROFILE=default|c` 仍作为兼容输入接受，但会被映射到 `SKL_RUNTIME_PROFILE`；`default` 等价于 `stl`。
+- `EPCD::Core` 会继承 `SKL_EPCD_PROFILE_C` 或 `SKL_EPCD_USE_STL`；`c` profile 下 `Result<T>` 使用自定义 tagged union，不再包含 `<variant>`。
 - `EPCD::Interface` 在 `c` profile 下还会导出 `SKL_ABIX_PROFILE_C` 并链接线程库。
-- 安装版 ABIX 的 profile 已经固定；如果与 `SKL_RUNTIME_PROFILE` 不一致，配置会
-  明确失败，要求重新构建 ABIX 或选择匹配的 profile。
-- `c` profile 表示不使用 STL 同步/容器/variant，不等于纯 C；ABIX runtime 仍使用
-  `<atomic>` 等编译期/语言设施。
-- `SKL_RUNTIME_NO_EXCEPTIONS` / `SKL_RUNTIME_NO_RTTI` 采用同样的全局传染规则；
-  它们只作用于底层库目标，不会把 `-fno-exceptions` / `-fno-rtti` 强加给应用层
-  或测试程序。
+- 安装版 ABIX 的 profile 已经固定；如果与 `SKL_RUNTIME_PROFILE` 不一致，配置会明确失败，要求重新构建 ABIX 或选择匹配的 profile。
+- `c` profile 表示不使用 STL 同步/容器/variant，不等于纯 C；ABIX runtime 仍使用 `<atomic>` 等编译期/语言设施。
+- `SKL_RUNTIME_NO_EXCEPTIONS` / `SKL_RUNTIME_NO_RTTI` 采用同样的全局传染规则；它们只作用于底层库目标，不会把 `-fno-exceptions` / `-fno-rtti` 强加给应用层或测试程序。
 
 `EPCD::Interface` 默认启用。CMake 会先尝试查找已安装的 ABIX：
 
@@ -286,12 +270,7 @@ SKL 底层生态（ABIX、EPCD 及后续基础库）共享一个构建变量：
 find_package(ABIX 0.4.0 CONFIG QUIET COMPONENTS runtime)
 ```
 
-如果未找到，则通过 `FetchContent` 从 GitHub 克隆 ABIX
-（默认 `https://github.com/Sukanle/ABIX.git`，tag `v0.4.0`）到
-`dependencies/ABIX`，并以 runtime-only 模式加入工程。ABIX 的嵌套 MICS
-子模块也会初始化，其 SSH URL 会先被改写为 HTTPS。该检出缓存在构建目录之外，
-后续配置直接复用，且不纳入 Git；需要重新拉取时删除 `dependencies/ABIX`
-（或整个目录）。该流程需要 Git 和访问 GitHub 的网络。
+如果未找到，则通过 `FetchContent` 从 GitHub 克隆 ABIX （默认 `https://github.com/Sukanle/ABIX.git`，tag `v0.4.0`）到 `dependencies/ABIX`，并以 runtime-only 模式加入工程。ABIX 的嵌套 MICS 子模块也会初始化，其 SSH URL 会先被改写为 HTTPS。该检出缓存在构建目录之外，后续配置直接复用，且不纳入 Git；需要重新拉取时删除 `dependencies/ABIX` （或整个目录）。该流程需要 Git 和访问 GitHub 的网络。
 
 需要覆盖来源、版本或缓存位置时：
 

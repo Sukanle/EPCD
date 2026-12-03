@@ -129,10 +129,7 @@ def run_pinned(
             env=env,
         )
     if completed.returncode != 0:
-        raise SystemExit(
-            f"{executable.name} failed with exit code {completed.returncode}; "
-            f"see {stderr_path}"
-        )
+        raise SystemExit(f"{executable.name} failed with exit code {completed.returncode}; see {stderr_path}")
 
 
 def read_tail_rows(results_dir: Path, repetitions: int) -> dict[tuple[str, int, int], list[dict]]:

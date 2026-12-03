@@ -4,11 +4,11 @@
 
 本页只做索引和跨平台综合性能分析。平台相关的环境、原始表格和复现命令拆分到独立页面：
 
-| 页面                                                        | 内容                                                                          |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [`linux.md`](linux.md)                                      | Linux：GCC 16.2.1、`taskset`、libfiu、STL/C profile、完整 P50/P99 表          |
-| [`windows.md`](windows.md)                                  | Windows：MSYS2 GCC 16.2.0、P-core 绑定、便携注入、深递归双 regime             |
-| [`../../bench/README.md`](../../bench/README.md)            | benchmark target、构建与运行说明                                              |
+| 页面                                             | 内容                                                                 |
+| ------------------------------------------------ | -------------------------------------------------------------------- |
+| [`linux.md`](linux.md)                           | Linux：GCC 16.2.1、`taskset`、libfiu、STL/C profile、完整 P50/P99 表 |
+| [`windows.md`](windows.md)                       | Windows：MSYS2 GCC 16.2.0、P-core 绑定、便携注入、深递归双 regime    |
+| [`../../bench/README.md`](../../bench/README.md) | benchmark target、构建与运行说明                                     |
 
 ## 1. 综合结论
 
@@ -27,16 +27,16 @@
 
 Linux 为 `bench_tail` 的 P50；Windows 为 `bench_models` 的 CPU 时间中位数（排除调度抢占）。两边的构建、绑定和运行时状态不同，**绝对值不要直接逐项比较**，应看相对排序和斜率。
 
-| 方案                 | Linux P50 (ns) | Windows CPU (ns) | Linux / plain | Windows / plain |
-| -------------------- | -------------: | ---------------: | ------------: | --------------: |
-| `plain`              |            897 |             5580 |         1.00× |           1.00× |
-| `errno`              |            901 |             5580 |         1.00× |           1.00× |
-| `std::error_code`    |            771 |             5929 |         0.86× |           1.06× |
-| `epcd_typed_status`  |            897 |             4883 |         1.00× |           0.88× |
-| `epcd_status`        |            958 |             6278 |         1.07× |           1.13× |
-| `epcd_result`        |           2087 |             6975 |         2.33× |           1.25× |
-| `boost_outcome`      |           3550 |             7847 |         3.96× |           1.41× |
-| `exception`          |          93525 |            49703 |       104.3× |           8.91× |
+| 方案                | Linux P50 (ns) | Windows CPU (ns) | Linux / plain | Windows / plain |
+| ------------------- | -------------: | ---------------: | ------------: | --------------: |
+| `plain`             |            897 |             5580 |         1.00× |           1.00× |
+| `errno`             |            901 |             5580 |         1.00× |           1.00× |
+| `std::error_code`   |            771 |             5929 |         0.86× |           1.06× |
+| `epcd_typed_status` |            897 |             4883 |         1.00× |           0.88× |
+| `epcd_status`       |            958 |             6278 |         1.07× |           1.13× |
+| `epcd_result`       |           2087 |             6975 |         2.33× |           1.25× |
+| `boost_outcome`     |           3550 |             7847 |         3.96× |           1.41× |
+| `exception`         |          93525 |            49703 |        104.3× |           8.91× |
 
 Windows 的 typed / `std::error_code` 比值落在双 regime 噪声内，应理解为“同档”，不要解读为稳定更快。Linux 的 `std::error_code` 略低于 `plain` 也是同一类采样/布局波动。
 
@@ -44,16 +44,16 @@ Windows 的 typed / `std::error_code` 比值落在双 regime 噪声内，应理�
 
 按 `depth=100 → 1000` 估算：
 
-| 方案                 | Linux ns/frame | Windows ns/frame |
-| -------------------- | -------------: | ---------------: |
-| `plain`              |           0.89 |             5.65 |
-| `errno`              |           0.89 |             5.62 |
-| `std::error_code`    |           0.75 |             6.04 |
-| `epcd_typed_status`  |           0.89 |             4.90 |
-| `epcd_status`        |           0.93 |             6.39 |
-| `epcd_result`        |           2.10 |             7.11 |
-| `boost_outcome`      |           3.74 |             8.11 |
-| `exception`          |           92.9 |            48.83 |
+| 方案                | Linux ns/frame | Windows ns/frame |
+| ------------------- | -------------: | ---------------: |
+| `plain`             |           0.89 |             5.65 |
+| `errno`             |           0.89 |             5.62 |
+| `std::error_code`   |           0.75 |             6.04 |
+| `epcd_typed_status` |           0.89 |             4.90 |
+| `epcd_status`       |           0.93 |             6.39 |
+| `epcd_result`       |           2.10 |             7.11 |
+| `boost_outcome`     |           3.74 |             8.11 |
+| `exception`         |           92.9 |            48.83 |
 
 Linux 上 typed / `Status` 与纯返回码几乎同斜率；Windows 上由于深层递归的调用/返回预测成本，`plain` 本身升到约 5.6 ns/frame，`Result` / Boost 的相对差距因此被压缩。
 

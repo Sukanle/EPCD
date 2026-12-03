@@ -1,8 +1,6 @@
 # Legacy static-domain example
 
-This is the WCAS-flavoured example that used to appear in
-`include/SKL/EPCD/Core/StaticDomain.h` before EPCD stopped managing SKL error
-codes. It is archived for reference only.
+This is the WCAS-flavoured example that used to appear in `include/SKL/EPCD/Core/StaticDomain.h` before EPCD stopped managing SKL error codes. It is archived for reference only.
 
 ```cpp
 #define EXAMPLE_ERRORS(X)                                               \
@@ -30,5 +28,4 @@ EPCD_DEFINE_STATIC_DOMAIN(ExampleError,
     "EXAMPLE", EXAMPLE_ERRORS);
 ```
 
-EPCD tests now use the USR/plugin mask for fixtures, so test data is not
-mistaken for an SKL error table.
+EPCD tests now use the USR/plugin mask for fixtures, so test data is not mistaken for an SKL error table.

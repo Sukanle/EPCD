@@ -54,20 +54,20 @@ cmake --build build/BenchC -j
 
 ## What is compared
 
-| Target                   | Scheme                                              |
-| ------------------------ | --------------------------------------------------- |
-| `BM_plain`               | `int` return code, absolute lower bound             |
-| `BM_errno`               | TLS `errno`                                         |
-| `BM_std_error_code`      | `std::error_code` with a custom category            |
-| `BM_epcd_status`         | EPCD 16-byte `Status`                               |
-| `BM_epcd_typed_status`   | EPCD 4-byte `BasicStatus<Domain>`                   |
-| `BM_epcd_result`         | EPCD `Result<int>`                                  |
-| `BM_boost_outcome`       | `boost::outcome_v2::result<int, std::error_code>`   |
-| `BM_exception`           | dynamic exception, caught at the benchmark boundary |
-| `BM_erased_rich`         | `ErasedError` with a pointer payload                |
-| `BM_erased_rich_message` | rich-payload message lookup                         |
-| `bench_mixed`            | 0–100% failure-rate sweep at depth 10               |
-| `bench_fiu`              | optional libfiu injection at `epcd/leaf`            |
+| Target                   | Scheme                                               |
+| ------------------------ | ---------------------------------------------------- |
+| `BM_plain`               | `int` return code, absolute lower bound              |
+| `BM_errno`               | TLS `errno`                                          |
+| `BM_std_error_code`      | `std::error_code` with a custom category             |
+| `BM_epcd_status`         | EPCD 16-byte `Status`                                |
+| `BM_epcd_typed_status`   | EPCD 4-byte `BasicStatus<Domain>`                    |
+| `BM_epcd_result`         | EPCD `Result<int>`                                   |
+| `BM_boost_outcome`       | `boost::outcome_v2::result<int, std::error_code>`    |
+| `BM_exception`           | dynamic exception, caught at the benchmark boundary  |
+| `BM_erased_rich`         | `ErasedError` with a pointer payload                 |
+| `BM_erased_rich_message` | rich-payload message lookup                          |
+| `bench_mixed`            | 0–100% failure-rate sweep at depth 10                |
+| `bench_fiu`              | optional libfiu injection at `epcd/leaf`             |
 | `bench_fault`            | portable injection at `epcd/leaf` (Windows-friendly) |
 | `bench_regime`           | recursive vs loop propagation and caller stack shift |
 
@@ -92,14 +92,12 @@ The first version uses a fixed batch (8 operations) per sample and stores the pe
 - `bench_mixed` uses a fixed depth of 10.
 - `bench_fiu` is only built when `libfiu` is found by `pkg-config`.
 
-
 ## Regime control
 
 `bench_regime` separates deep call/return cost from error-handling cost:
 
 - `recursive`: the normal deep `plain_chain` with a runtime failure flag.
-- `loop-plain` / `loop-typed` / `loop-result`: the same number of error checks and
-  copies, but the call stack stays at depth 1.
+- `loop-plain` / `loop-typed` / `loop-result`: the same number of error checks and copies, but the call stack stays at depth 1.
 - `shift`: deep recursion with a caller-controlled stack offset.
 
 ```sh
@@ -109,16 +107,11 @@ The first version uses a fixed batch (8 operations) per sample and stores the pe
 ./build/Bench/bin/bench_regime --mode shift --depth 1000 --shift 4096 --cpu 2
 ```
 
-The output is per-frame/per-step `ns` and TSC ticks, so the loop modes can be
-compared directly with the recursive depth gradient.
+The output is per-frame/per-step `ns` and TSC ticks, so the loop modes can be compared directly with the recursive depth gradient.
 
 ## Windows
 
-Windows has no libfiu package, so the suite also provides `bench_fault`, a
-portable injector with the same `epcd/leaf` point. It is controlled by
-`EPCD_BENCH_FAULT_RATE=0..100` and has no external dependency. The full Windows
-results and the deep-recursion fast/slow regimes are documented in
-`docs/bench/windows.md`.
+Windows has no libfiu package, so the suite also provides `bench_fault`, a portable injector with the same `epcd/leaf` point. It is controlled by `EPCD_BENCH_FAULT_RATE=0..100` and has no external dependency. The full Windows results and the deep-recursion fast/slow regimes are documented in `docs/bench/windows.md`.
 
 ```powershell
 cmake -S . -B build/BenchWin -G Ninja `
@@ -137,6 +130,4 @@ $env:EPCD_BENCH_FAULT_RATE = "100"
 Remove-Item Env:\EPCD_BENCH_FAULT_RATE
 ```
 
-`bench_smoke` is built with assertions enabled (`-UNDEBUG`) so its death tests
-verify that invalid `Result` access aborts instead of returning a value from the
-inactive arm.
+`bench_smoke` is built with assertions enabled (`-UNDEBUG`) so its death tests verify that invalid `Result` access aborts instead of returning a value from the inactive arm.

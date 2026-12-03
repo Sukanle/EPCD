@@ -37,10 +37,17 @@
 #include "bench_workloads.h"
 
 #if defined(_MSC_VER)
-#  define EPCD_BENCH_OPAQUE(value) do { (void)(value); _ReadWriteBarrier(); } while (false)
+#  define EPCD_BENCH_OPAQUE(value) \
+      do {                         \
+          (void)(value);           \
+          _ReadWriteBarrier();     \
+      } while (false)
 #  define EPCD_BENCH_BARRIER() _ReadWriteBarrier()
 #else
-#  define EPCD_BENCH_OPAQUE(value) do { asm volatile("" : "+r"(value) : : "memory"); } while (false)
+#  define EPCD_BENCH_OPAQUE(value)                     \
+      do {                                             \
+          asm volatile("" : "+r"(value) : : "memory"); \
+      } while (false)
 #  define EPCD_BENCH_BARRIER() asm volatile("" : : : "memory")
 #endif
 
@@ -101,7 +108,13 @@ void pin_cpu(int cpu) noexcept {
 #endif
 }
 
-enum class Mode { recursive, loop_plain, loop_typed, loop_result, shift };
+enum class Mode {
+    recursive,
+    loop_plain,
+    loop_typed,
+    loop_result,
+    shift
+};
 
 struct Measurement {
     double ns_per_frame;
@@ -199,21 +212,36 @@ Measurement measure(Mode mode, int depth, int reps, std::size_t shift) {
 
 const char *mode_name(Mode mode) noexcept {
     switch (mode) {
-        case Mode::recursive: return "recursive";
-        case Mode::loop_plain: return "loop-plain";
-        case Mode::loop_typed: return "loop-typed";
+        case Mode::recursive:   return "recursive";
+        case Mode::loop_plain:  return "loop-plain";
+        case Mode::loop_typed:  return "loop-typed";
         case Mode::loop_result: return "loop-result";
-        case Mode::shift: return "shift";
+        case Mode::shift:       return "shift";
     }
     return "unknown";
 }
 
 bool parse_mode(const char *text, Mode &mode) noexcept {
-    if (std::strcmp(text, "recursive") == 0) { mode = Mode::recursive; return true; }
-    if (std::strcmp(text, "loop-plain") == 0) { mode = Mode::loop_plain; return true; }
-    if (std::strcmp(text, "loop-typed") == 0) { mode = Mode::loop_typed; return true; }
-    if (std::strcmp(text, "loop-result") == 0) { mode = Mode::loop_result; return true; }
-    if (std::strcmp(text, "shift") == 0) { mode = Mode::shift; return true; }
+    if (std::strcmp(text, "recursive") == 0) {
+        mode = Mode::recursive;
+        return true;
+    }
+    if (std::strcmp(text, "loop-plain") == 0) {
+        mode = Mode::loop_plain;
+        return true;
+    }
+    if (std::strcmp(text, "loop-typed") == 0) {
+        mode = Mode::loop_typed;
+        return true;
+    }
+    if (std::strcmp(text, "loop-result") == 0) {
+        mode = Mode::loop_result;
+        return true;
+    }
+    if (std::strcmp(text, "shift") == 0) {
+        mode = Mode::shift;
+        return true;
+    }
     return false;
 }
 
@@ -252,7 +280,7 @@ int main(int argc, char **argv) {
     const Measurement m = measure(mode, depth, reps, shift);
     const unsigned long long code_address = reinterpret_cast<unsigned long long>(&measure);
     std::printf("mode,shift,depth,ns_per_frame,tsc_per_frame,stack_address,code_address,checksum\n");
-    std::printf("%s,%zu,%d,%.3f,%.3f,%llu,%llu,%u\n", mode_name(mode), shift, depth, m.ns_per_frame,
-        m.tsc_per_frame, m.stack_address, code_address, sink);
+    std::printf("%s,%zu,%d,%.3f,%.3f,%llu,%llu,%u\n", mode_name(mode), shift, depth, m.ns_per_frame, m.tsc_per_frame,
+        m.stack_address, code_address, sink);
     return 0;
 }
