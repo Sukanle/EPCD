@@ -190,10 +190,10 @@ Rules:
 `EPCD::Interface` is enabled by default. CMake first tries an installed package:
 
 ```cmake
-find_package(ABIX 0.5.0 CONFIG QUIET COMPONENTS runtime)
+find_package(ABIX 0.6.0 CONFIG QUIET COMPONENTS runtime)
 ```
 
-If ABIX is not installed, `FetchContent` clones the ABIX repository (`https://github.com/Sukanle/ABIX.git`, tag `v0.5.0` by default) into `dependencies/ABIX` and adds it in runtime-only mode. ABIX's nested MICS submodule is initialized as well; SSH submodule URLs are rewritten to HTTPS first. The checkout is cached outside the build tree, reused on subsequent configures, and excluded from Git. Delete `dependencies/ABIX` (or the whole directory) to refetch. This requires Git and network access to GitHub.
+If ABIX is not installed, `FetchContent` clones the ABIX repository (`https://github.com/Sukanle/ABIX.git`, tag `v0.6.0` by default) into `dependencies/ABIX` and adds it in runtime-only mode. ABIX's nested MICS submodule is initialized as well; SSH submodule URLs are rewritten to HTTPS first. The checkout is cached outside the build tree, reused on subsequent configures, and excluded from Git. Delete `dependencies/ABIX` (or the whole directory) to refetch. This requires Git and network access to GitHub.
 
 Override the source, revision or cache location when needed:
 
@@ -210,7 +210,7 @@ For an offline/local checkout, point FetchContent at it. The override is used in
 cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_ABIX=/path/to/ABIX
 ```
 
-AMC, DLL variants, ABIX tests, benchmarks and the aggregate `ABIX::ABIX` target are not built. Set `EPCD_BUILD_INTERFACE=OFF` for a Core-only build. An installed `EPCD::Interface` requires `find_package(ABIX 0.5.0 COMPONENTS runtime)`; the installed package does not embed ABIX source.
+AMC, DLL variants, ABIX tests, benchmarks and the aggregate `ABIX::ABIX` target are not built. Set `EPCD_BUILD_INTERFACE=OFF` for a Core-only build. An installed `EPCD::Interface` requires `find_package(ABIX 0.6.0 COMPONENTS runtime)`; the installed package does not embed ABIX source.
 
 ## Roadmap
 

@@ -267,10 +267,10 @@ SKL 底层生态（ABIX、EPCD 及后续基础库）共享一个构建变量：
 `EPCD::Interface` 默认启用。CMake 会先尝试查找已安装的 ABIX：
 
 ```cmake
-find_package(ABIX 0.5.0 CONFIG QUIET COMPONENTS runtime)
+find_package(ABIX 0.6.0 CONFIG QUIET COMPONENTS runtime)
 ```
 
-如果未找到，则通过 `FetchContent` 从 GitHub 克隆 ABIX （默认 `https://github.com/Sukanle/ABIX.git`，tag `v0.5.0`）到 `dependencies/ABIX`，并以 runtime-only 模式加入工程。ABIX 的嵌套 MICS 子模块也会初始化，其 SSH URL 会先被改写为 HTTPS。该检出缓存在构建目录之外，后续配置直接复用，且不纳入 Git；需要重新拉取时删除 `dependencies/ABIX` （或整个目录）。该流程需要 Git 和访问 GitHub 的网络。
+如果未找到，则通过 `FetchContent` 从 GitHub 克隆 ABIX （默认 `https://github.com/Sukanle/ABIX.git`，tag `v0.6.0`）到 `dependencies/ABIX`，并以 runtime-only 模式加入工程。ABIX 的嵌套 MICS 子模块也会初始化，其 SSH URL 会先被改写为 HTTPS。该检出缓存在构建目录之外，后续配置直接复用，且不纳入 Git；需要重新拉取时删除 `dependencies/ABIX` （或整个目录）。该流程需要 Git 和访问 GitHub 的网络。
 
 需要覆盖来源、版本或缓存位置时：
 

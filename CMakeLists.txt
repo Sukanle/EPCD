@@ -34,7 +34,7 @@ option(EPCD_INSTALL "Generate EPCD install rules" ${EPCD_IS_TOP_LEVEL})
 option(EPCD_BUILD_INTERFACE "Build the ABIX Interface adapter target" ON)
 set(EPCD_ABIX_REPOSITORY "https://github.com/Sukanle/ABIX.git"
     CACHE STRING "ABIX Git repository fetched when find_package(ABIX) fails")
-set(EPCD_ABIX_TAG "v0.5.0" CACHE STRING "ABIX Git tag or commit to fetch")
+set(EPCD_ABIX_TAG "v0.6.0" CACHE STRING "ABIX Git tag or commit to fetch")
 # Fetched checkouts are cached outside the build tree so cleaning or recreating
 # it does not trigger another clone. The directory is untracked except for its
 # README; delete the checkout (or the whole directory) to refetch.
@@ -176,7 +176,7 @@ if(EPCD_BUILD_INTERFACE)
     # checkout from ./dependencies or FetchContent-clone it there. The checkout
     # is intentionally untracked so clean builds do not download it again.
     if(NOT TARGET ABIX::runtime)
-        find_package(ABIX 0.5.0 CONFIG QUIET COMPONENTS runtime)
+        find_package(ABIX 0.6.0 CONFIG QUIET COMPONENTS runtime)
     endif()
 
     if(NOT TARGET ABIX::runtime)
