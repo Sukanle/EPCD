@@ -1,0 +1,26 @@
+[package]
+namespace = "skl.epcd"
+name = "interface-capi"
+version = "0.2.0"
+description = "EPCD stable C ABI implementation: domain registry and category handles"
+license = "Apache-2.0"
+standard = "c++23"
+
+[build]
+cxx_runtime = { shared = "self-contained" }
+sources = ["src/*.cpp"]
+c_standard = "c23"
+defines = ["EPCD_CABI_BUILDING=1"]
+
+[dependencies]
+skl.epcd.capi = { path = "../capi" }
+skl.abix.interface = "0.7.0"
+
+[targets.epcd-interface-capi]
+kind = "shared"
+soname = "libepcd-interface-capi.so.0"
+exports = ["epcd_*"]
+windows_auto_export = true
+
+[test]
+discover = ["tests/**/*.c"]

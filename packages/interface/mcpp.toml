@@ -1,0 +1,39 @@
+[package]
+namespace = "skl.epcd"
+name = "interface"
+version = "0.2.0"
+description = "EPCD ABIX Interface adapter and category registry"
+license = "Apache-2.0"
+standard = "c++23"
+
+[lib]
+path = "modules/interface.cppm"
+
+[build]
+include_dirs = ["../test-support/include"]
+sources = ["modules/*.cppm", "src/*.cpp"]
+c_standard = "c23"
+
+[dependencies]
+"skl.epcd" = { path = "../epcd" }
+skl.epcd.macros = { path = "../macros" }
+skl.epcd.capi = { path = "../capi" }
+skl.epcd.interface-capi = { path = "../interface-capi" }
+skl.abix.error = "0.7.0"
+skl.abix.interface = "0.7.0"
+skl.abix.model = "0.7.0"
+skl.abix.state = "0.7.0"
+skl.mics = "0.1.2"
+
+[dev-dependencies]
+skl.epcd.test.support = { path = "../test-support" }
+mcpplibs.mtest = "0.11.3"
+
+[targets.interface]
+kind = "lib"
+
+[test]
+discover = ["tests/**/*.cpp"]
+
+[modules]
+exports = ["skl.epcd.interface"]
