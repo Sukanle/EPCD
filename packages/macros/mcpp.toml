@@ -1,0 +1,16 @@
+[package]
+namespace = "skl.epcd"
+name = "macros"
+version = "0.2.0"
+description = "EPCD macro surface: static domains, propagation and registration helpers"
+license = "Apache-2.0"
+
+[build]
+sources = ["src/anchor.c"]
+include_dirs = ["include"]
+c_standard = "c23"
+
+[targets.macros]
+kind = "lib"
+
+[dependencies]
