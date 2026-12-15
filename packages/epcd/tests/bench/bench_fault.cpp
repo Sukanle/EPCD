@@ -21,8 +21,6 @@
 // Environment:
 //   EPCD_BENCH_FAULT_RATE=0..100   failure percentage (default 100)
 
-module;
-
 #include "bench_compat.hpp"
 
 import std.compat;

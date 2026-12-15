@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-module;
-
 #include <errno.h>
 
 #include "bench_compat.hpp"

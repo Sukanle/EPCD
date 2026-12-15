@@ -18,8 +18,6 @@
 // cases, not measurements: it checks that every workload preserves the error
 // identity and that the deep propagation paths stay correct.
 
-module;
-
 #include <errno.h>
 
 #if defined(__unix__) || defined(__APPLE__)

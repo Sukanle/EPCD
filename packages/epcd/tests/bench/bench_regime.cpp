@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-module;
-
 #if defined(_MSC_VER)
 #  include <intrin.h>
 #elif defined(__x86_64__) || defined(__i386__)

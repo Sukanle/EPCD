@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-module;
-
 #include <SKL/EPCD/Macros.h>
 
 import std.compat;

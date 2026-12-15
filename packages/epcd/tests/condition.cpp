@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-module;
-
 #include <stddef.h>
 
 import std.compat;
