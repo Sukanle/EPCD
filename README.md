@@ -6,36 +6,47 @@
 
 EPCD (Error Plugins and Cross DLL) is the SKL error-identity layer. It keeps error identity independent of plugin load state and leaves error behavior and presentation to optional providers.
 
-The repository currently implements **Phase 1 (core value types)** and **Phase 2 (static domains and the ABIX error-category provider)**. `EPCD::Core` is a small static library with no ABIX, SICU or standard-library dependency; templates and constexpr values stay in headers. `EPCD::Interface` is the optional ABIX Interface adapter, also a static library.
+The repository currently implements **Phase 1 (core value types)** and **Phase 2 (static domains and the ABIX error-category provider)**. On the `mcpp` branch the library has three layers:
+
+- **Stable C ABI**: `skl.epcd.capi` (provider / text / category ref) and `skl.epcd.interface-capi` (registry / handle) are shared libraries that export only `epcd_*` and carry a fixed `soname`.
+- **C++ convenience layer**: `skl.epcd` and `skl.epcd.interface` provide values, templates, static-domain macros and thin wrappers; registry, provider dispatch, text and lease logic live in the C ABI.
+- **Macro layer**: `skl.epcd.macros` owns the only macro header, used after `import skl.epcd`.
 
 ## Current API
 
-| Header                                  | Contents                                                                                              |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `SKL/EPCD/Core/Domain.h`                | `DomainId`, `ErrorValue`, owner masks, `DomainDescriptor`                                             |
-| `SKL/EPCD/Core/Error.h`                 | `Error`, `make_error`, `uninitialized_error`; errors are always failures                              |
-| `SKL/EPCD/Core/ErasedError.h`           | `ErasedError`, `ErasedDomain`, `ErasedDomainVTable`; process-local rich error layer                   |
-| `SKL/EPCD/Core/Status.h`                | `Status`; default uninitialized failure, explicit `Status::success()`                                 |
-| `SKL/EPCD/Core/Result.h`                | `Result<T>`, `Result<void>`, `map`, `and_then`, `EPCD_TRY`, `EPCD_TRY_VOID`                           |
-| `SKL/EPCD/Core/Condition.h`             | `GenericCondition`, `ErrorCondition`, `make_condition`                                                |
-| `SKL/EPCD/Core/StaticDomain.h`          | `StaticErrorInfo`, `StaticDomainDescriptor`, `BasicError`, `BasicStatus`, `EPCD_DEFINE_STATIC_DOMAIN` |
-| `SKL/EPCD/Core/CoreErrors.h`            | EPCD's own `CoreError` table                                                                          |
-| `SKL/EPCD/Provider/ErrorCategory.h`     | ABI-safe provider vtable, `ErrorCategoryRef`, `write_text`                                            |
-| `SKL/EPCD/Provider/StaticCategory.h`    | `StaticCategory`, adapting a static table to the provider ABI                                         |
-| `SKL/EPCD/Interface/ErrorCategory.h`    | ABIX `ErrorCategoryTraits`, method table, `ErrorCategoryProxy`                                        |
-| `SKL/EPCD/Interface/CategoryRegistry.h` | `CategoryRegistry`, `CategoryHandle`, module-bound lifetime                                           |
-| `SKL/EPCD/EPCD.h`                       | Core/provider umbrella                                                                                |
-| `SKL/EPCD/Interface/Interface.h`        | ABIX Interface adapter umbrella                                                                       |
+The `mcpp` branch is the C++23 module line; `main` keeps the old CMake/C++17 header line.
 
-`EPCD::Core` is always available. `EPCD::Interface` is a `STATIC` target that links `EPCD::Core` and uses ABIX headers; both are exported for `find_package(EPCD CONFIG)`.
+| Module / header                       | Contents                                                                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `import skl.epcd;`                    | `DomainId`, `ErrorValue`, `Error`, `Status`, `Result`, `ErrorCondition`, static domains, provider ABI |
+| `import skl.epcd.interface;`          | ABIX `ErrorCategoryTraits`, `ErrorCategoryProxy`, `CategoryRegistry`; also re-exports `skl.epcd`      |
+| `#include <SKL/EPCD/Macros.h>`        | `EPCD_DEFINE_STATIC_DOMAIN`, `EPCD_TRY`, `EPCD_TRY_VOID`; requires `import skl.epcd` first            |
+| `#include <SKL/EPCD/CABI/Category.h>` | Stable C ABI: `epcd_*` provider / text / category ref                                                 |
+| `#include <SKL/EPCD/CABI/Registry.h>` | Stable C ABI: `epcd_registry_*` / `epcd_category_handle_*`                                            |
+
+Packages and modules:
+
+| Package                   | Module                  | Purpose                                                                             |
+| ------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| `skl.epcd.capi`           | none                    | Stable C ABI shared library: text, provider dispatch, category ref, static provider |
+| `skl.epcd.interface-capi` | none                    | Stable C ABI shared library: registry and category handles                          |
+| `skl.epcd`                | `skl.epcd`              | C++ convenience layer: values, static domains and thin provider wrappers; ABIX-free |
+| `skl.epcd.interface`      | `skl.epcd.interface`    | ABIX Interface adapter; thin registry wrapper                                       |
+| `skl.epcd.macros`         | none                    | The single macro header `SKL/EPCD/Macros.h`                                         |
+| `skl.epcd.test.support`   | `skl.epcd.test.support` | mtest benchmark compatibility layer and shared workloads                            |
 
 Source layout:
 
-| Path                      | Contents                                           |
-| ------------------------- | -------------------------------------------------- |
-| `include/SKL/EPCD/`       | Public headers, templates and constexpr values     |
-| `src/SKL/EPCD/Provider/`  | Non-template provider implementation               |
-| `src/SKL/EPCD/Interface/` | Non-template ABIX Interface adapter implementation |
+| Path                                        | Contents                                                                   |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| `packages/epcd/modules/`                    | `skl.epcd` module and partitions                                           |
+| `packages/epcd/src/`                        | Non-template implementation units (`module skl.epcd;`)                     |
+| `packages/interface/modules/`               | `skl.epcd.interface` and its partitions                                    |
+| `packages/interface/src/`                   | Non-template adapter implementation units                                  |
+| `packages/capi/`                            | C ABI headers and provider / text / ref / static implementation (`epcd_*`) |
+| `packages/interface-capi/`                  | C ABI registry / handle implementation (`epcd_registry_*`)                 |
+| `packages/macros/include/SKL/EPCD/Macros.h` | Registration and propagation macros                                        |
+| `packages/*/tests/`                         | mtest test programs                                                        |
 
 ## Semantics
 
@@ -115,7 +126,7 @@ Text is UTF-8 in a caller-owned buffer:
 
 `ErrorCategoryRef::bind` validates the vtable size, version, function pointers and domain descriptor. An invalid provider fails closed: text queries return 0, conditions become `unknown`, equivalence is false. A `StaticCategory` adapts an X-macro table to the same ABI with no allocation.
 
-`EPCD::Interface` turns those five entries into an ABIX Interface method table (`ErrorCategoryTraits`). Consumers can bind through an `InterfaceCatalog` or a discovered method table; every call is a plain indirect call after binding. The provider object, or the module lease that owns it, must outlive the proxy. A saved `Error` never keeps a provider alive.
+`skl.epcd.interface` turns those five entries into an ABIX Interface method table (`ErrorCategoryTraits`). Consumers can bind through an `InterfaceCatalog` or a discovered method table; every call is a plain indirect call after binding. The provider object, or the module lease that owns it, must outlive the proxy. A saved `Error` never keeps a provider alive.
 
 ## Registry and lifecycle
 
@@ -146,71 +157,111 @@ Serialization must write the named fields, not the object representation, so tai
 
 ## Build
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build -j
-ctest --test-dir build --output-on-failure
-```
-
-Tests require Catch2 3. Install rules are enabled by default when EPCD is the top-level project (`EPCD_INSTALL=ON`).
-
-Error-path benchmarks are disabled by default; they require Google Benchmark, GTest and Boost.Outcome:
+`mcpp` (a C++23 module toolchain) is required. ABIX 0.7.0 and MICS 0.1.2 are resolved from the mcpp index by default, so no sibling checkout is needed:
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEPCD_BUILD_BENCHMARKS=ON
-cmake --build build -j
+mcpp build --workspace
+mcpp test --workspace
 ```
 
-See [`bench/README.md`](bench/README.md); first-pass results and analysis are in [`docs/bench/README.md`](docs/bench/README.md).
+Local ABIX/MICS development must opt in explicitly in the root `[workspace.dependencies]` table: replace the default version entries with path overrides beside this checkout and keep `override = true`:
+
+```toml
+[workspace.dependencies]
+skl.abix.error = { path = "../ABIX/packages/error", override = true }
+skl.abix.interface = { path = "../ABIX/packages/interface", override = true }
+skl.abix.model = { path = "../ABIX/packages/model", override = true }
+skl.mics = { path = "../MICS/packages/mics", override = true }
+```
+
+`override = true` makes every requester in the graph use the same declaration. This matters when several repositories depend on ABIX (for example AMC depends on both EPCD and ABIX, and EPCD also depends on ABIX): package manifests state plain index versions, while the consuming workspace selects one local checkout or one index version instead of pulling duplicate copies of the same version.
+
+The `mcpp` branch no longer maintains `CMakeLists.txt`, `cmake/`, `include/`, `src/` or `test/`; the old CMake/C++17 consumption path stays on `main`.
+
+### Packages and targets
+
+- `skl.epcd.capi`: shared C ABI library exporting `epcd_*`; it carries the C headers, provider/text/category-ref and static-provider implementation.
+- `skl.epcd.interface-capi`: shared C ABI library exporting `epcd_registry_*` / `epcd_category_handle_*`; it uses ABIX modules for leases.
+- `skl.epcd`: static C++ module library linking `skl.epcd.capi`; its dependency closure has no ABIX.
+- `skl.epcd.interface`: static C++ module library linking `skl.epcd.interface-capi`; depends on `skl.abix.interface`, `skl.abix.error`, `skl.abix.model` and `skl.mics`.
+- `skl.epcd.macros`: the macro header; its include directory is propagated.
+- `skl.epcd.test.support`: mtest benchmark compatibility layer and shared workloads.
+
+### Macros and import order
+
+The macro header contains only `#define`s. Every expansion references names exported by the module:
+
+```cpp
+module;
+#include <SKL/EPCD/Macros.h>
+
+export module my.errors;
+import skl.epcd;
+import skl.epcd.interface;   // only for registry helpers
+
+export namespace my::errors {
+EPCD_DEFINE_STATIC_DOMAIN(ExampleError,
+    ::skl::epcd::make_skl_domain(0x001, 0x0001), "EXAMPLE", EXAMPLE_ERRORS);
+}
+```
+
+`EPCD_TRY` / `EPCD_TRY_VOID` have the same requirement. Removing the import makes the macro use fail to compile, which is the strongest ordering rule the module system can express.
 
 ### Runtime profile
 
-The low-level SKL ecosystem (ABIX, EPCD and future foundation libraries) shares one build variable:
+The mcpp line defaults to the stl profile and keeps module interfaces exception-neutral. `SKL_EPCD_PROFILE_C` (the tagged-union `Result<T>` branch) and `-fno-exceptions` / `-fno-rtti` are separate low-level variant builds: every component in one build tree uses the same profile and the variant is not mixed with the default mtest matrix.
+
+### C ABI example
+
+```c
+#include <SKL/EPCD/CABI/Registry.h>
+
+epcd_registry *registry = epcd_registry_create(8);
+epcd_category_handle *handle = NULL;
+epcd_registry_add_static(registry, &my_domain);
+epcd_registry_acquire(registry, my_domain.descriptor.domain, &handle);
+char text[64];
+epcd_category_handle_message(handle, 1, text, sizeof(text));
+epcd_category_handle_release(handle);
+epcd_registry_destroy(registry);
+```
+
+The C ABI shared libraries publish only `epcd_*`, with fixed `soname`s (`libepcd-capi.so.0` / `libepcd-interface-capi.so.0`). The C++ modules are thin wrappers over those functions.
+
+The host can also own the allocation policy (the same model as ABIX):
+
+```c
+#include <SKL/EPCD/CABI/Allocator.h>
+
+static void *my_alloc(void *ctx, size_t size, size_t align);
+static void my_free(void *ctx, void *ptr);
+
+const epcd_allocator allocator = {
+    EPCD_ALLOCATOR_ABI_VERSION, sizeof(epcd_allocator), ctx, my_alloc, my_free,
+};
+epcd_allocator_set(&allocator);   /* before the first EPCD allocation */
+```
+
+`epcd_allocator_set` is accepted once; the default is the platform aligned malloc/free. Installing after the first allocation returns `EPCD_ALLOCATOR_TOO_LATE`; a second install returns `EPCD_ALLOCATOR_ALREADY_SET`.
+
+### Benchmarks
+
+The error-path benchmarks live beside the module they measure, under `tests/bench`, and are handled by mtest:
+
+| Path                              | Contents                                                  |
+| --------------------------------- | --------------------------------------------------------- |
+| `packages/epcd/tests/bench/`      | propagation, mixed, tail, regime, fault                   |
+| `packages/interface/tests/bench/` | provider / registry / proxy boundary costs                |
+| `packages/test-support/`          | Google Benchmark compatibility layer and shared workloads |
 
 ```sh
--DSKL_RUNTIME_PROFILE=stl   # default: STL synchronization/containers/variant allowed
--DSKL_RUNTIME_PROFILE=c     # no STL synchronization/containers: ABIX uses pthread/SRWLOCK
-
--DSKL_RUNTIME_NO_EXCEPTIONS=ON   # default: low-level libraries build with -fno-exceptions
--DSKL_RUNTIME_NO_RTTI=ON         # default: low-level libraries build with -fno-rtti
+mcpp test                                  # all members: unit + interface + benchmarks
+mcpp test -p skl.epcd workload_smoke      # workload correctness only
+mcpp test -p skl.epcd bench_models        # one benchmark program
+python3 scripts/run_bench.py --cpu 2 --repetitions 3
 ```
 
-Rules:
-
-- `SKL_RUNTIME_PROFILE` is a low-level ecosystem variable, not an application variable.
-- Any low-level component that sets it forces the whole build tree to that value; ABIX and EPCD must not use different profiles. The profile is resolved at configure time, so changing it requires reconfiguring and rebuilding the affected low-level components.
-- Applications select their own profile variable and map it to `SKL_RUNTIME_PROFILE` when consuming SKL.
-- `ABIX_RUNTIME_PROFILE=default|c` is still accepted as a compatibility input; `default` maps to `stl`.
-- `EPCD::Core` exports `SKL_EPCD_PROFILE_C` or `SKL_EPCD_USE_STL`. In the `c` profile `Result<T>` uses a tagged union and does not include `<variant>`.
-- `EPCD::Interface` also exports `SKL_ABIX_PROFILE_C` and links the platform thread library in the `c` profile.
-- An installed ABIX has a fixed profile. If it disagrees with `SKL_RUNTIME_PROFILE`, configuration fails clearly: rebuild ABIX or select the installed profile.
-- The `c` profile removes STL synchronization/containers/variant; it is not a pure-C or fully freestanding profile. ABIX runtime still uses `<atomic>` and other compile-time/language facilities.
-- `SKL_RUNTIME_NO_EXCEPTIONS` / `SKL_RUNTIME_NO_RTTI` follow the same global propagation rule. They apply only to low-level library targets; applications and tests are not forced to compile with `-fno-exceptions` / `-fno-rtti`.
-
-`EPCD::Interface` is enabled by default. CMake first tries an installed package:
-
-```cmake
-find_package(ABIX 0.6.0 CONFIG QUIET COMPONENTS runtime)
-```
-
-If ABIX is not installed, `FetchContent` clones the ABIX repository (`https://github.com/Sukanle/ABIX.git`, tag `v0.6.0` by default) into `dependencies/ABIX` and adds it in runtime-only mode. ABIX's nested MICS submodule is initialized as well; SSH submodule URLs are rewritten to HTTPS first. The checkout is cached outside the build tree, reused on subsequent configures, and excluded from Git. Delete `dependencies/ABIX` (or the whole directory) to refetch. This requires Git and network access to GitHub.
-
-Override the source, revision or cache location when needed:
-
-```sh
-cmake -S . -B build \
-  -DEPCD_ABIX_REPOSITORY=https://github.com/your/ABIX.git \
-  -DEPCD_ABIX_TAG=main \
-  -DEPCD_DEPENDENCIES_DIR=/path/to/dependencies
-```
-
-For an offline/local checkout, point FetchContent at it. The override is used in place and is not copied into `dependencies/`:
-
-```sh
-cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_ABIX=/path/to/ABIX
-```
-
-AMC, DLL variants, ABIX tests, benchmarks and the aggregate `ABIX::ABIX` target are not built. Set `EPCD_BUILD_INTERFACE=OFF` for a Core-only build. An installed `EPCD::Interface` requires `find_package(ABIX 0.6.0 COMPONENTS runtime)`; the installed package does not embed ABIX source.
+See [`docs/bench/mcpp.md`](docs/bench/mcpp.md) for the mtest `Bench` port, the `std::expected` baseline and the portable fault injector. The old CMake/Google Benchmark suite stays on `main`.
 
 ## Roadmap
 

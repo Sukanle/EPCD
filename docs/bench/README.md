@@ -1,14 +1,16 @@
 # EPCD 错误路径 benchmark
 
+> 本页及 `linux.md` / `windows.md` 记录的是 `main` 分支 CMake/Google Benchmark 线的结果。`mcpp` 分支的 benchmark 已迁到各模块的 `tests/bench`，构建与运行说明见 [`mcpp.md`](mcpp.md)。
+
 固定失败、调用栈深度梯度、STL/C profile、成功失败比例、`ErasedError`、libfiu / 便携注入。
 
 本页只做索引和跨平台综合性能分析。平台相关的环境、原始表格和复现命令拆分到独立页面：
 
-| 页面                                             | 内容                                                                                   |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| [`linux.md`](linux.md)                           | Linux：GCC 16.2.1、`taskset`、libfiu、STL/C profile、完整 P50/P99 表、特性与跨模块边界 |
-| [`windows.md`](windows.md)                       | Windows：MSYS2 GCC 16.2.0、P-core 绑定、便携注入、深递归双 regime                      |
-| [`../../bench/README.md`](../../bench/README.md) | benchmark target、构建与运行说明                                                       |
+| 页面                       | 内容                                                                                   |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| [`linux.md`](linux.md)     | Linux：GCC 16.2.1、`taskset`、libfiu、STL/C profile、完整 P50/P99 表、特性与跨模块边界 |
+| [`windows.md`](windows.md) | Windows：MSYS2 GCC 16.2.0、P-core 绑定、便携注入、深递归双 regime                      |
+| [`mcpp.md`](mcpp.md)       | mcpp 分支的 mtest benchmark 结构与运行说明                                             |
 
 ## 1. 综合结论
 
@@ -102,6 +104,6 @@ Linux 上 typed / `Status` 与纯返回码几乎同斜率；Windows 上由于深
 - Linux：见 [`linux.md`](linux.md) 的“环境与复现”和“libfiu 故障注入”。
 - Windows：见 [`windows.md`](windows.md) 的“环境与复现”。
 - 跨平台 runner：`python scripts/run_bench.py --build-dir build/Bench --cpu 2 --repetitions 3`。
-- benchmark target 和构建选项：见 [`../../bench/README.md`](../../bench/README.md)。
+- benchmark target 和构建选项：见 [`mcpp.md`](mcpp.md)。
 
 原始 CSV 只在本地生成，不提交到 `docs/bench/`；该目录由 `.gitignore` 忽略 `*.csv`。

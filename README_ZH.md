@@ -8,37 +8,47 @@ EPCD（Error Plugins and Cross DLL）是 SKL 生态的错误身份层。它让�
 
 当前仓库实现了 **阶段一（核心值类型）** 和 **阶段二（静态错误域与 ABIX 错误类别 Provider）**，并包含 **阶段三（动态 Provider 生命周期）** 的核心实现。
 
-- `EPCD::Core`：静态库，不依赖 ABIX 或 SICU；模板和 `constexpr` 值保留在头文件中，非模板实现位于 `src/`。
-- `EPCD::Interface`：可选静态库，是 **ABIX Interface 适配层**，不是 ABIX 本身的实现。
+分层：
+
+- **稳定 C ABI**：`skl.epcd.capi`（provider / text / category ref）和 `skl.epcd.interface-capi`（registry / handle）是共享库，只导出 `epcd_*`，并带固定 `soname`。
+- **C++ 便利层**：`skl.epcd` 与 `skl.epcd.interface` 包提供值类型、模板、静态域宏和薄包装；注册表、provider 分派、文本和租约逻辑下沉到 C ABI 实现。
+- **宏层**：`skl.epcd.macros` 提供唯一的宏头 `SKL/EPCD/Macros.h`；宏只能在 `import skl.epcd` 之后使用。
 
 ## 当前 API
 
-| 头文件                                  | 内容                                                                                                  |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `SKL/EPCD/Core/Domain.h`                | `DomainId`、`ErrorValue`、owner 掩码、`DomainDescriptor`                                              |
-| `SKL/EPCD/Core/Error.h`                 | `Error`、`make_error`、`uninitialized_error`；`Error` 永远表示失败                                    |
-| `SKL/EPCD/Core/ErasedError.h`           | `ErasedError`、`ErasedDomain`、`ErasedDomainVTable`；进程内富错误中间层                               |
-| `SKL/EPCD/Core/Status.h`                | `Status`；默认未初始化失败，成功必须显式 `Status::success()`                                          |
-| `SKL/EPCD/Core/Result.h`                | `Result<T>`、`Result<void>`、`map`、`and_then`、`EPCD_TRY`、`EPCD_TRY_VOID`                           |
-| `SKL/EPCD/Core/Condition.h`             | `GenericCondition`、`ErrorCondition`、`make_condition`                                                |
-| `SKL/EPCD/Core/StaticDomain.h`          | `StaticErrorInfo`、`StaticDomainDescriptor`、`BasicError`、`BasicStatus`、`EPCD_DEFINE_STATIC_DOMAIN` |
-| `SKL/EPCD/Core/CoreErrors.h`            | EPCD 自身的 `CoreError` 表                                                                            |
-| `SKL/EPCD/Provider/ErrorCategory.h`     | ABI 安全的 Provider vtable、`ErrorCategoryRef`、`write_text`                                          |
-| `SKL/EPCD/Provider/StaticCategory.h`    | `StaticCategory`，把静态域适配为 Provider ABI                                                         |
-| `SKL/EPCD/Interface/ErrorCategory.h`    | ABIX `ErrorCategoryTraits`、方法表、`ErrorCategoryProxy`                                              |
-| `SKL/EPCD/Interface/CategoryRegistry.h` | `CategoryRegistry`、`CategoryHandle`、模块绑定生命周期                                                |
-| `SKL/EPCD/EPCD.h`                       | Core/Provider 汇总头                                                                                  |
-| `SKL/EPCD/Interface/Interface.h`        | ABIX Interface 适配层汇总头                                                                           |
+`mcpp` 分支是 C++23 模块线；`main` 分支保留旧的 CMake/C++17 头文件线。
 
-`EPCD::Core` 始终可用。`EPCD::Interface` 是 `STATIC` 目标，链接 `EPCD::Core` 并使用 ABIX 头文件；两者都通过 `find_package(EPCD CONFIG)` 导出。
+| 模块 / 头文件                         | 内容                                                                                            |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `import skl.epcd;`                    | `DomainId`、`ErrorValue`、`Error`、`Status`、`Result`、`ErrorCondition`、静态域、Provider ABI   |
+| `import skl.epcd.interface;`          | ABIX `ErrorCategoryTraits`、`ErrorCategoryProxy`、`CategoryRegistry`；同时 re-export `skl.epcd` |
+| `#include <SKL/EPCD/Macros.h>`        | `EPCD_DEFINE_STATIC_DOMAIN`、`EPCD_TRY`、`EPCD_TRY_VOID` 等宏；使用前必须先 `import skl.epcd`   |
+| `#include <SKL/EPCD/CABI/Category.h>` | 稳定 C ABI：`epcd_*` provider/text/category ref                                                 |
+| `#include <SKL/EPCD/CABI/Registry.h>` | 稳定 C ABI：`epcd_registry_*` / `epcd_category_handle_*`                                        |
 
-### 源码布局
+包与模块：
 
-| 路径                      | 内容                              |
-| ------------------------- | --------------------------------- |
-| `include/SKL/EPCD/`       | 公开头文件、模板和 `constexpr` 值 |
-| `src/SKL/EPCD/Provider/`  | 非模板 Provider 实现              |
-| `src/SKL/EPCD/Interface/` | 非模板 ABIX Interface 适配实现    |
+| 包                        | 模块                    | 说明                                                                |
+| ------------------------- | ----------------------- | ------------------------------------------------------------------- |
+| `skl.epcd.capi`           | 无模块                  | 稳定 C ABI 共享库：文本、provider 分派、category ref、静态 provider |
+| `skl.epcd.interface-capi` | 无模块                  | 稳定 C ABI 共享库：registry 与 category handle                      |
+| `skl.epcd`                | `skl.epcd`              | C++ 便利层：值类型、静态域与 Provider 薄包装，ABIX-free             |
+| `skl.epcd.interface`      | `skl.epcd.interface`    | ABIX Interface 适配层；注册表薄包装                                 |
+| `skl.epcd.macros`         | 无模块                  | 唯一的纯宏头 `SKL/EPCD/Macros.h`                                    |
+| `skl.epcd.test.support`   | `skl.epcd.test.support` | mtest benchmark 兼容层与共享 workload                               |
+
+源码布局：
+
+| 路径                                        | 内容                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------- |
+| `packages/epcd/modules/`                    | `skl.epcd` 模块与分区（domain / error / result / static_domain 等） |
+| `packages/epcd/src/`                        | 非模板实现单元（`module skl.epcd;`）                                |
+| `packages/interface/modules/`               | `skl.epcd.interface` 模块与分区（adapter / registry）               |
+| `packages/interface/src/`                   | 非模板适配实现单元                                                  |
+| `packages/capi/`                            | C ABI 头文件与 provider/text/ref/static 实现（`epcd_*`）            |
+| `packages/interface-capi/`                  | C ABI registry/handle 实现（`epcd_registry_*`）                     |
+| `packages/macros/include/SKL/EPCD/Macros.h` | 宏注册辅助与传播宏                                                  |
+| `packages/*/tests/`                         | mtest 测试程序                                                      |
 
 ## 语义
 
@@ -173,7 +183,7 @@ Result<int> checked = std::move(doubled).and_then(check_range);
 
 头文件位于 `SKL/EPCD/Interface`，命名空间为 `skl::epcd::iface`。旧路径 `SKL/EPCD/ABIX` 和旧目标 `EPCD::ABIX` 已统一改为 `Interface` 命名，避免让人误以为 EPCD 实现了 ABIX。
 
-`EPCD::Interface` 把 Provider ABI 的五个入口映射为 ABIX Interface 方法表（`ErrorCategoryTraits`）。它不是一个 ABIX 实现，而是 EPCD Provider 到 ABIX Interface 的适配器。
+`skl.epcd.interface` 把 Provider ABI 的五个入口映射为 ABIX Interface 方法表（`ErrorCategoryTraits`）。它不是一个 ABIX 实现，而是 EPCD Provider 到 ABIX Interface 的适配器。
 
 消费者可以：
 
@@ -218,140 +228,111 @@ remove(domain) → begin_unload → wait_for_idle
 
 ## 构建
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build -j
-ctest --test-dir build --output-on-failure
-```
-
-测试需要 Catch2 3。EPCD 作为顶层项目时默认生成安装规则（`EPCD_INSTALL=ON`）。
-
-错误路径 benchmark 默认关闭；需要 Google Benchmark、GTest 和 Boost.Outcome：
+需要 `mcpp`（C++23 模块工具链）。ABIX 0.7.0 与 MICS 0.1.2 默认从 mcpp 包索引解析，无需并排检出其他仓库：
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEPCD_BUILD_BENCHMARKS=ON
-cmake --build build -j
+mcpp build --workspace
+mcpp test --workspace
 ```
 
-详见 [`bench/README.md`](bench/README.md)；第一轮结果与分析见 [`docs/bench/README.md`](docs/bench/README.md)。
+本地 ABIX/MICS 开发必须显式选择：在根 `mcpp.toml` 的 `[workspace.dependencies]` 中把默认版本条目替换为指向本仓库旁边检出路径的覆盖条目，并保留 `override = true`：
 
-### 构建目标
+```toml
+[workspace.dependencies]
+skl.abix.error = { path = "../ABIX/packages/error", override = true }
+skl.abix.interface = { path = "../ABIX/packages/interface", override = true }
+skl.abix.model = { path = "../ABIX/packages/model", override = true }
+skl.mics = { path = "../MICS/packages/mics", override = true }
+```
 
-- `EPCD::Core`：静态库，不依赖 ABIX，包含 Core/Provider 非模板实现。
-- `EPCD::Interface`：静态库，链接 `EPCD::Core`，是 ABIX Interface 适配层。
+`override = true` 会让依赖图中的所有请求统一使用同一声明。当多个仓库依赖 ABIX 时（例如 AMC 同时依赖 EPCD 和 ABIX，而 EPCD 又依赖 ABIX），包清单只声明普通的索引版本，由消费方工作区选择同一份本地检出或同一个索引版本，避免拉取多个同样版本。
+
+`mcpp` 分支不再维护 `CMakeLists.txt`、`cmake/`、`include/`、`src/` 或 `test/`；旧的 CMake/C++17 消费方式保留在 `main` 分支。
+
+### 包与目标
+
+- `skl.epcd.capi`：共享 C ABI 库，导出 `epcd_*`；包含 C 头文件、provider/text/category ref 和静态 provider 实现。
+- `skl.epcd.interface-capi`：共享 C ABI 库，导出 `epcd_registry_*` / `epcd_category_handle_*`；内部使用 ABIX 模块管理 lease。
+- `skl.epcd`：静态 C++ 模块库，链接 `skl.epcd.capi`；依赖闭包内没有 ABIX。
+- `skl.epcd.interface`：静态 C++ 模块库，链接 `skl.epcd.interface-capi`；依赖 `skl.abix.interface`、`skl.abix.error`、`skl.abix.model` 和 `skl.mics`。
+- `skl.epcd.macros`：纯宏头；通过 `include_dirs` 传递 `<SKL/EPCD/Macros.h>`。
+- `skl.epcd.test.support`：mtest benchmark 兼容层与共享 workload。
+
+### 宏与 import 顺序
+
+宏头只包含 `#define`，所有宏展开都引用模块导出的名字。推荐写法：
+
+```cpp
+module;
+#include <SKL/EPCD/Macros.h>
+
+export module my.errors;
+import skl.epcd;
+import skl.epcd.interface;   // 仅使用注册辅助宏时需要
+
+export namespace my::errors {
+EPCD_DEFINE_STATIC_DOMAIN(ExampleError,
+    ::skl::epcd::make_skl_domain(0x001, 0x0001), "EXAMPLE", EXAMPLE_ERRORS);
+}
+```
+
+`EPCD_TRY` / `EPCD_TRY_VOID` 同样要求先 `import skl.epcd`。去掉该 import 后，宏使用处会编译失败；这是 C++ 模块能提供的“顺序约束”。
 
 ### 运行时 profile
 
-SKL 底层生态（ABIX、EPCD 及后续基础库）共享一个构建变量：
+mcpp 主线默认使用 stl profile，模块接口保持异常中立。`SKL_EPCD_PROFILE_C` （`Result<T>` 的 tagged union 分支）和 `-fno-exceptions` / `-fno-rtti` 属于独立的底层变体构建：同一构建树中的 ABIX 与 EPCD 必须使用同一 profile，且不与 mtest 默认矩阵混用。
+
+### C ABI 示例
+
+```c
+#include <SKL/EPCD/CABI/Registry.h>
+
+epcd_registry *registry = epcd_registry_create(8);
+epcd_category_handle *handle = NULL;
+epcd_registry_add_static(registry, &my_domain);
+epcd_registry_acquire(registry, my_domain.descriptor.domain, &handle);
+char text[64];
+epcd_category_handle_message(handle, 1, text, sizeof(text));
+epcd_category_handle_release(handle);
+epcd_registry_destroy(registry);
+```
+
+C ABI 的共享库只发布 `epcd_*`，`soname` 固定为 `libepcd-capi.so.0` / `libepcd-interface-capi.so.0`；C++ 模块只是这些函数的薄包装。
+
+资源分配也可以由宿主接管（与 ABIX 的 allocator 模型一致）：
+
+```c
+#include <SKL/EPCD/CABI/Allocator.h>
+
+static void *my_alloc(void *ctx, size_t size, size_t align);
+static void my_free(void *ctx, void *ptr);
+
+const epcd_allocator allocator = {
+    EPCD_ALLOCATOR_ABI_VERSION, sizeof(epcd_allocator), ctx, my_alloc, my_free,
+};
+epcd_allocator_set(&allocator);   /* must run before the first EPCD allocation */
+```
+
+`epcd_allocator_set` 只接受一次；默认分配器是平台对齐 malloc/free。第一次分配后安装会返回 `EPCD_ALLOCATOR_TOO_LATE`，重复安装返回 `EPCD_ALLOCATOR_ALREADY_SET`。
+
+### Benchmark
+
+错误路径 benchmark 与 ABIX 一样放在各模块的 `tests/bench` 下，由 mtest 处理：
+
+| 路径                              | 内容                                    |
+| --------------------------------- | --------------------------------------- |
+| `packages/epcd/tests/bench/`      | propagation、mixed、tail、regime、fault |
+| `packages/interface/tests/bench/` | provider / registry / proxy 边界成本    |
+| `packages/test-support/`          | Google Benchmark 兼容层与共享 workload  |
 
 ```sh
--DSKL_RUNTIME_PROFILE=stl   # 默认：允许 STL 同步/容器/variant
--DSKL_RUNTIME_PROFILE=c     # 无 STL 同步/容器：ABIX 使用 pthread/SRWLOCK
-
--DSKL_RUNTIME_NO_EXCEPTIONS=ON   # 默认：底层库以 -fno-exceptions 构建
--DSKL_RUNTIME_NO_RTTI=ON         # 默认：底层库以 -fno-rtti 构建
+mcpp test                                  # 全部成员：单元 + interface + benchmark
+mcpp test -p skl.epcd workload_smoke      # 只跑 workload 正确性
+mcpp test -p skl.epcd bench_models        # 只跑一个 benchmark 程序
+python3 scripts/run_bench.py --cpu 2 --repetitions 3
 ```
 
-规则：
-
-- `SKL_RUNTIME_PROFILE` 是**底层生态全局变量**，不是应用层变量。
-- 任意底层组件设置它，都会覆盖同一构建树中的全部底层组件；不允许 ABIX 与 EPCD 使用不同的 profile。profile 在配置阶段解析，修改后需要重新配置并重建涉及的底层组件。
-- 应用层使用自己的 profile 变量，在消费 SKL 时映射到 `SKL_RUNTIME_PROFILE`。
-- `ABIX_RUNTIME_PROFILE=default|c` 仍作为兼容输入接受，但会被映射到 `SKL_RUNTIME_PROFILE`；`default` 等价于 `stl`。
-- `EPCD::Core` 会继承 `SKL_EPCD_PROFILE_C` 或 `SKL_EPCD_USE_STL`；`c` profile 下 `Result<T>` 使用自定义 tagged union，不再包含 `<variant>`。
-- `EPCD::Interface` 在 `c` profile 下还会导出 `SKL_ABIX_PROFILE_C` 并链接线程库。
-- 安装版 ABIX 的 profile 已经固定；如果与 `SKL_RUNTIME_PROFILE` 不一致，配置会明确失败，要求重新构建 ABIX 或选择匹配的 profile。
-- `c` profile 表示不使用 STL 同步/容器/variant，不等于纯 C；ABIX runtime 仍使用 `<atomic>` 等编译期/语言设施。
-- `SKL_RUNTIME_NO_EXCEPTIONS` / `SKL_RUNTIME_NO_RTTI` 采用同样的全局传染规则；它们只作用于底层库目标，不会把 `-fno-exceptions` / `-fno-rtti` 强加给应用层或测试程序。
-
-`EPCD::Interface` 默认启用。CMake 会先尝试查找已安装的 ABIX：
-
-```cmake
-find_package(ABIX 0.6.0 CONFIG QUIET COMPONENTS runtime)
-```
-
-如果未找到，则通过 `FetchContent` 从 GitHub 克隆 ABIX （默认 `https://github.com/Sukanle/ABIX.git`，tag `v0.6.0`）到 `dependencies/ABIX`，并以 runtime-only 模式加入工程。ABIX 的嵌套 MICS 子模块也会初始化，其 SSH URL 会先被改写为 HTTPS。该检出缓存在构建目录之外，后续配置直接复用，且不纳入 Git；需要重新拉取时删除 `dependencies/ABIX` （或整个目录）。该流程需要 Git 和访问 GitHub 的网络。
-
-需要覆盖来源、版本或缓存位置时：
-
-```sh
-cmake -S . -B build \
-  -DEPCD_ABIX_REPOSITORY=https://github.com/your/ABIX.git \
-  -DEPCD_ABIX_TAG=main \
-  -DEPCD_DEPENDENCIES_DIR=/path/to/dependencies
-```
-
-使用本地 ABIX 源码（离线）。该路径会被原地使用，不会复制到 `dependencies/`：
-
-```sh
-cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_ABIX=/path/to/ABIX
-```
-
-ABIX 工程会设置：
-
-- `ABIX_BUILD_RUNTIME_ONLY=ON`
-- `ABIX_INSTALL=OFF`
-- 不构建 AMC、DLL variants、ABIX 测试、benchmarks 或 `ABIX::ABIX` 聚合目标。
-
-只构建 Core：
-
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DEPCD_BUILD_INTERFACE=OFF
-```
-
-安装示例：
-
-```sh
-cmake --install build --prefix /path/to/prefix
-```
-
-安装后的 `EPCD::Interface` 仍需要：
-
-```cmake
-find_package(EPCD CONFIG REQUIRED COMPONENTS Interface)
-```
-
-`EPCDConfig.cmake` 会自动解析 `ABIX::runtime`。安装包不会内嵌 ABIX 源码。
-
-## 使用示例
-
-```cpp
-#include "SKL/EPCD/EPCD.h"
-
-constexpr auto error = skl::epcd::make_error(
-    skl::epcd::domain::usr_party_begin, 42);
-
-static_assert(error.is_valid());
-
-constexpr auto success = skl::epcd::Status::success();
-static_assert(success.ok());
-
-skl::epcd::Result<int> parse(bool fail) {
-    if (fail) return error;
-    return 42;
-}
-
-skl::epcd::Result<int> twice(bool fail) {
-    EPCD_TRY(auto value, parse(fail));
-    return value * 2;
-}
-```
-
-动态 Provider 注册：
-
-```cpp
-#include "SKL/EPCD/Interface/Interface.h"
-
-skl::epcd::iface::CategoryRegistry<64> registry;
-registry.add_static(ExampleError_domain);
-
-skl::epcd::iface::CategoryHandle handle;
-if (registry.acquire(ExampleError_domain.descriptor.domain, handle)
-    == skl::epcd::iface::CategoryStatus::ok) {
-    char text[128] = {};
-    handle.message(1, text, sizeof(text));
-}
-```
+迁移说明（mtest Bench、`std::expected` 基线、可移植故障注入）见 [`docs/bench/mcpp.md`](docs/bench/mcpp.md)。旧的 CMake/Google Benchmark 套件保留在 `main` 分支。
 
 ## 路线图
 
