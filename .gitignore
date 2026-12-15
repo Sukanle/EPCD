@@ -1,4 +1,5 @@
-build/
+/target/
+/bench-results/
 compile_commands.json
 *.user
 
@@ -6,7 +7,4 @@ __pycache__/
 *.pyc
 
 .cache/
-
-# FetchContent dependency checkout: keep the README, ignore its contents.
-dependencies/*
-!dependencies/README.md
+.mcpp/

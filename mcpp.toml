@@ -1,0 +1,27 @@
+[workspace]
+members = [
+  "packages/macros",
+  "packages/capi",
+  "packages/epcd",
+  "packages/interface",
+  "packages/interface-capi",
+  "packages/test-support",
+]
+
+[workspace.dependencies]
+# ABIX 0.7.0 and MICS 0.1.2 are resolved from the mcpp index by default.
+# Local development must opt in explicitly: replace an entry with a path
+# beside this checkout and keep `override = true`, e.g.
+#   skl.abix.error = { path = "../ABIX/packages/error", override = true }
+#   skl.abix.interface = { path = "../ABIX/packages/interface", override = true }
+#   skl.abix.model = { path = "../ABIX/packages/model", override = true }
+#   skl.abix.state = { path = "../ABIX/packages/state", override = true }
+#   skl.mics = { path = "../MICS/packages/mics", override = true }
+skl.abix.error = { version = "0.7.0", override = true }
+skl.abix.interface = { version = "0.7.0", override = true }
+skl.abix.model = { version = "0.7.0", override = true }
+skl.abix.state = { version = "0.7.0", override = true }
+skl.mics = { version = "0.1.2", override = true }
+
+[build]
+compile_commands = "compile_commands.json"
