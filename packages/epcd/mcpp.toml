@@ -1,0 +1,32 @@
+[package]
+namespace = "skl"
+name = "epcd"
+version = "0.2.0"
+description = "EPCD stable error identity, static domains and provider ABI"
+license = "Apache-2.0"
+standard = "c++23"
+
+[lib]
+path = "modules/epcd.cppm"
+
+[build]
+include_dirs = ["../test-support/include"]
+sources = ["modules/*.cppm", "src/*.cpp"]
+c_standard = "c23"
+
+[dependencies]
+skl.epcd.macros = { path = "../macros" }
+skl.epcd.capi = { path = "../capi" }
+
+[dev-dependencies]
+skl.epcd.test.support = { path = "../test-support" }
+mcpplibs.mtest = "0.11.3"
+
+[targets.epcd]
+kind = "lib"
+
+[test]
+discover = ["tests/**/*.cpp"]
+
+[modules]
+exports = ["skl.epcd"]
