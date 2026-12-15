@@ -1,0 +1,25 @@
+[package]
+namespace = "skl.epcd"
+name = "capi"
+version = "0.2.0"
+description = "EPCD stable C ABI implementation: provider dispatch, text and static categories"
+license = "Apache-2.0"
+standard = "c++23"
+
+[build]
+cxx_runtime = { shared = "self-contained" }
+include_dirs = ["include"]
+sources = ["src/*.cpp"]
+c_standard = "c23"
+defines = ["EPCD_CABI_BUILDING=1"]
+
+[targets.epcd-capi]
+kind = "shared"
+soname = "libepcd-capi.so.0"
+exports = ["epcd_*"]
+windows_auto_export = true
+
+[test]
+discover = ["tests/**/*.c"]
+
+[dependencies]
