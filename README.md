@@ -8,7 +8,7 @@ EPCD (Error Plugins and Cross DLL) is the SKL error-identity layer. It keeps err
 
 The repository currently implements **Phase 1 (core value types)** and **Phase 2 (static domains and the ABIX error-category provider)**. On the `mcpp` branch the library has three layers:
 
-- **Stable C ABI**: `skl.epcd.capi` (provider / text / category ref) and `skl.epcd.interface-capi` (registry / handle) are shared libraries that export only `epcd_*` and carry a fixed `soname`.
+- **Stable C ABI**: `skl.epcd.capi` (provider / text / category ref) and `skl.epcd.interface-capi` (registry / handle) are shared libraries that export only `epcd_*`.
 - **C++ convenience layer**: `skl.epcd` and `skl.epcd.interface` provide values, templates, static-domain macros and thin wrappers; registry, provider dispatch, text and lease logic live in the C ABI.
 - **Macro layer**: `skl.epcd.macros` owns the only macro header, used after `import skl.epcd`.
 
@@ -226,7 +226,7 @@ epcd_category_handle_release(handle);
 epcd_registry_destroy(registry);
 ```
 
-The C ABI shared libraries publish only `epcd_*`, with fixed `soname`s (`libepcd-capi.so.0` / `libepcd-interface-capi.so.0`). The C++ modules are thin wrappers over those functions.
+The C ABI shared libraries publish only `epcd_*`; mcpp names them by target (`libcapi.so` / `libinterface-capi.so` in the workspace, and package-qualified names when consumed as dependencies). The C++ modules are thin wrappers over those functions.
 
 The host can also own the allocation policy (the same model as ABIX):
 

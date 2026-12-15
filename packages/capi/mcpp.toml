@@ -13,9 +13,8 @@ sources = ["src/*.cpp"]
 c_standard = "c23"
 defines = ["EPCD_CABI_BUILDING=1"]
 
-[targets.epcd-capi]
+[targets.capi]
 kind = "shared"
-soname = "libepcd-capi.so.0"
 exports = ["epcd_*"]
 windows_auto_export = true
 

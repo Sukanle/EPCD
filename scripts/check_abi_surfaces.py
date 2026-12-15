@@ -21,8 +21,8 @@ import sys
 from pathlib import Path
 
 CAPI_LIBS = (
-    "libepcd-capi.so",
-    "libepcd-interface-capi.so",
+    "libcapi.so",
+    "libinterface-capi.so",
 )
 
 CXX_SYMBOL = re.compile(r"^_Z[A-Za-z0-9_]*skl")

@@ -16,9 +16,8 @@ defines = ["EPCD_CABI_BUILDING=1"]
 skl.epcd.capi = { path = "../capi" }
 skl.abix.interface = "0.7.0"
 
-[targets.epcd-interface-capi]
+[targets.interface-capi]
 kind = "shared"
-soname = "libepcd-interface-capi.so.0"
 exports = ["epcd_*"]
 windows_auto_export = true
 

@@ -10,7 +10,7 @@ EPCD（Error Plugins and Cross DLL）是 SKL 生态的错误身份层。它让�
 
 分层：
 
-- **稳定 C ABI**：`skl.epcd.capi`（provider / text / category ref）和 `skl.epcd.interface-capi`（registry / handle）是共享库，只导出 `epcd_*`，并带固定 `soname`。
+- **稳定 C ABI**：`skl.epcd.capi`（provider / text / category ref）和 `skl.epcd.interface-capi`（registry / handle）是共享库，只导出 `epcd_*`。
 - **C++ 便利层**：`skl.epcd` 与 `skl.epcd.interface` 包提供值类型、模板、静态域宏和薄包装；注册表、provider 分派、文本和租约逻辑下沉到 C ABI 实现。
 - **宏层**：`skl.epcd.macros` 提供唯一的宏头 `SKL/EPCD/Macros.h`；宏只能在 `import skl.epcd` 之后使用。
 
@@ -297,7 +297,7 @@ epcd_category_handle_release(handle);
 epcd_registry_destroy(registry);
 ```
 
-C ABI 的共享库只发布 `epcd_*`，`soname` 固定为 `libepcd-capi.so.0` / `libepcd-interface-capi.so.0`；C++ 模块只是这些函数的薄包装。
+C ABI 的共享库只发布 `epcd_*`；mcpp 按目标名命名（工作区内为 `libcapi.so` / `libinterface-capi.so`，作为依赖消费时为带包名的限定文件名）；C++ 模块只是这些函数的薄包装。
 
 资源分配也可以由宿主接管（与 ABIX 的 allocator 模型一致）：
 

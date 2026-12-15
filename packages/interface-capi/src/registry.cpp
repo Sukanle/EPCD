@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-module;
-
 #include <new>
 
 #include <SKL/EPCD/CABI/Allocator.h>
