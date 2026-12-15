@@ -19,14 +19,14 @@ c_standard = "c23"
 skl.epcd.macros = { path = "../macros" }
 skl.epcd.capi = { path = "../capi" }
 skl.epcd.interface-capi = { path = "../interface-capi" }
-skl.abix.error = "0.7.0"
 skl.abix.interface = "0.7.0"
-skl.abix.model = "0.7.0"
-skl.abix.state = "0.7.0"
 skl.mics = "0.1.2"
 
 [dev-dependencies]
 skl.epcd.test.support = { path = "../test-support" }
+# Registry tests call ABIX interface inline runtime helpers that reference the
+# state library directly, so link it for the test programs.
+skl.abix.state = "0.7.0"
 mcpplibs.mtest = "0.11.3"
 
 [targets.interface]
