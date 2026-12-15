@@ -1,0 +1,23 @@
+[package]
+namespace = "skl.epcd.test"
+name = "support"
+version = "0.2.0"
+description = "Shared benchmark compatibility layer and workload helpers for EPCD tests"
+license = "Apache-2.0"
+standard = "c++23"
+
+[lib]
+path = "modules/support.cppm"
+
+[build]
+sources = ["modules/*.cppm"]
+c_standard = "c23"
+
+[dependencies]
+mcpplibs.mtest = "0.11.3"
+
+[targets.support]
+kind = "lib"
+
+[modules]
+exports = ["skl.epcd.test.support"]
