@@ -16,7 +16,6 @@ c_standard = "c23"
 
 [dependencies]
 "skl.epcd" = { path = "../epcd" }
-skl.epcd.macros = { path = "../macros" }
 skl.epcd.capi = { path = "../capi" }
 skl.epcd.interface-capi = { path = "../interface-capi" }
 skl.abix.interface = "0.7.0"
