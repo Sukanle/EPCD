@@ -228,7 +228,7 @@ remove(domain) → begin_unload → wait_for_idle
 
 ## 构建
 
-需要 `mcpp`（C++23 模块工具链）。ABIX 0.7.0 与 MICS 0.1.2 默认从 mcpp 包索引解析，无需并排检出其他仓库：
+需要 `mcpp`（C++23 模块工具链）。ABIX 0.7.1 与 MICS 0.1.2 默认从 mcpp 包索引解析，无需并排检出其他仓库：
 
 ```sh
 mcpp build --workspace
