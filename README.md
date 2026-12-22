@@ -182,7 +182,7 @@ Serialization must write the named fields, not the object representation, so tai
 
 ## Build
 
-`mcpp` (a C++23 module toolchain) is required. ABIX 0.7.1 and MICS 0.1.2 are resolved from the mcpp index by default, so no sibling checkout is needed:
+`mcpp` 2026.12.20.1 or newer (a C++23 module toolchain) is required for Form A archive path dependencies. ABIX 0.7.1 and MICS 0.1.2 are resolved from the mcpp index by default, so no sibling checkout is needed:
 
 ```sh
 mcpp build --workspace

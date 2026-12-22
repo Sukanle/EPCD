@@ -15,9 +15,9 @@ sources = ["modules/*.cppm", "src/*.cpp"]
 c_standard = "c23"
 
 [dependencies]
-"skl.epcd" = "0.3.0"
-skl.epcd.capi = "0.3.0"
-skl.epcd.interface-capi = "0.3.0"
+"skl.epcd" = { path = "../epcd" }
+skl.epcd.capi = { path = "../capi" }
+skl.epcd.interface-capi = { path = "../interface-capi" }
 skl.abix.interface = "0.7.1"
 skl.mics = "0.1.2"
 

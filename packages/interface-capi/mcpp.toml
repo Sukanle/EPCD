@@ -13,7 +13,7 @@ c_standard = "c23"
 defines = ["EPCD_CABI_BUILDING=1"]
 
 [dependencies]
-skl.epcd.capi = "0.3.0"
+skl.epcd.capi = { path = "../capi" }
 skl.abix.interface = "0.7.1"
 
 [targets.interface-capi]

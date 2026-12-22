@@ -16,7 +16,7 @@ c_standard = "c23"
 
 [dependencies]
 skl.epcd.macros = { path = "../macros" }
-skl.epcd.capi = "0.3.0"
+skl.epcd.capi = { path = "../capi" }
 
 [dev-dependencies]
 skl.epcd.test.support = { path = "../test-support" }

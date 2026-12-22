@@ -30,8 +30,9 @@ concurrency:
 env:
     # Pin xlings so the installer skips the GitHub/GitCode release API probe.
     XLINGS_VERSION: "2026.12.5.3"
-    # ABIX 0.7.1 and its mcpp workspace package identities require mcpp >= 2026.12.13.1.
-    MCPP_VERSION: "2026.12.13.2"
+    # ABIX 0.7.1 requires mcpp >= 2026.12.13.1; Form A path dependencies in
+    # multi-package archives require the #1098 fix from mcpp 2026.12.20.1.
+    MCPP_VERSION: "2026.12.22.2"
     CONCURRENT_COMPILES: ${{ inputs.concurrent_compiles }}
 
 jobs:
