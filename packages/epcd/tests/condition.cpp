@@ -74,7 +74,7 @@ UTest unclassified{
 
         // A condition from another category is not silently reinterpreted as a
         // generic one, even when its numeric value happens to match.
-        static_assert(to_generic_condition(ErrorCondition{domain::usr_party_begin, 72}) == GenericCondition::unknown);
+        static_assert(to_generic_condition(ErrorCondition{make_user_domain(2, 0, 0), 72}) == GenericCondition::unknown);
 
         expect(fatal(std::string(to_string(GenericCondition::unknown)) == "unknown"));
         expect(fatal(std::string(to_string(static_cast<GenericCondition>(generic_condition_max + 1))) == "unknown"));

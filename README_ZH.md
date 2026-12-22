@@ -55,7 +55,7 @@ EPCD（Error Plugins and Cross DLL）是 SKL 生态的错误身份层。它让�
 - `Error` 是稳定的 `{ DomainId, ErrorValue }` 失败身份。它不持有 category 指针、字符串或 Provider 对象，插件卸载后仍可保存。`Error` **永远表示失败**：没有 `ok()`，也没有成功哨兵；默认构造和零初始化都是未初始化失败。
 - 失败必须同时具有非零 `domain`、非 `domain::status` 的域，以及非零 `value`。`make_error(domain, 0)`、无 domain 或使用 `domain::status` 的输入都会归一化为未初始化失败，绝不会变成成功。
 - 成功属于 `Status` / `Result<T>`：`Status{}` 是未初始化失败，`Status::success()` 是唯一的显式成功状态；`Result<T>` 携带 `T` 或 `Error`。成功状态使用保留的 `domain::status` 判别，因此零初始化、漏赋值和 C ABI 零填充都不会被误判为成功。
-- `DomainId` 是 64 位掩码布局：4 位 owner、12 位 module、48 位 local。`0` 无效。EPCD 只拥有自身内置域，并预留 SKL 与 user 掩码；SKL 模块在 SKL 掩码内自行分配 module/local ID。EPCD 不维护 module ID 注册表，唯一性由 SKL 生态自行约定。保留的 owner 类型不是可移植身份。
+- `DomainId` 是 64 位掩码布局：4 位 owner、12 位 module、48 位 local。`0` 无效。owner `0` 属于 EPCD，owner `1` 属于 SKL，owner `2..15` 是用户自定义命名空间；EPCD 不分配具体用户 owner。各命名空间自行分配 module/local ID，唯一性由所属 owner 生态约定。EPCD 以完整数值确定身份并记录它，不校验错误码的来源。
 - EPCD 不定义 SKL 模块错误表。每个 SKL 模块拥有自己的错误码、消息和条件映射；EPCD 只提供身份协议、静态域机制和 Provider 机制。
 - `GenericCondition` 镜像 `std::errc` 条件集合，数值已经冻结。它始终属于 `domain::condition`，不依赖 Provider 是否加载。
 - 未知或外部条件统一归类为 `GenericCondition::unknown`，绝不静默当成“无条件”。
@@ -65,33 +65,46 @@ EPCD（Error Plugins and Cross DLL）是 SKL 生态的错误身份层。它让�
 ## DomainId 掩码
 
 ```text
-63..60  owner kind：0 = EPCD，1 = SKL，2 = 用户/插件，3..7 未分配，8..15 保留
-59..48  module id：12 位，由归属方分配
+63..60  owner：0 = EPCD，1 = SKL，2..15 = 用户自定义
+59..48  module id：12 位，由所属 owner 命名空间分配
 47..0   local domain id：48 位，由模块自己分配
 ```
 
 常用常量：
 
 ```cpp
+skl::epcd::owner_epcd;            // 0
+skl::epcd::owner_skl;             // 1
+skl::epcd::owner_user_begin;      // 2
+skl::epcd::owner_user_end;        // 15
+
 skl::epcd::domain::core;          // 1
 skl::epcd::domain::condition;     // 2
-skl::epcd::domain::std_compat;    // 3
 skl::epcd::domain::diagnostic;    // 4
 skl::epcd::domain::status;        // 5，保留的 Status 成功判别域，不是错误域
 
 skl::epcd::skl_domain_mask;       // 0x1000'0000'0000'0000
-skl::epcd::usr_domain_mask;       // 0x2000'0000'0000'0000
 ```
 
 辅助函数：
 
 ```cpp
-skl::epcd::make_skl_domain(module_id, local_id);
-skl::epcd::make_usr_domain(module_id, local_id);
+skl::epcd::make_skl_domain(module_id, local_id);              // owner 1
+skl::epcd::make_user_domain(owner, module_id, local_id);      // owner 2..15
+skl::epcd::is_epcd_domain(id);
+skl::epcd::is_skl_domain(id);
+skl::epcd::is_user_domain(id);
+skl::epcd::is_allocatable_domain(id);                         // SKL 与用户 owner
 skl::epcd::domain_owner(id);
 skl::epcd::domain_module(id);
 skl::epcd::domain_local(id);
 ```
+
+`make_user_domain` 在 owner 不属于 `2..15` 时返回 `invalid_domain`，用于避免正常构造时误入 EPCD/SKL 命名空间；它不是来源或权限校验。具体 owner 分配属于生态约定；不同来源使用相同数值的 `DomainId` 会被视为同一个错误身份。
+
+### 从 0.2.1 迁移
+
+删除了 `owner_usr`、`owner_reserved`、`usr_domain_mask`、`reserved_domain_mask`、`make_usr_domain`、`is_usr_party_domain`、`is_skl_party_domain` 和 `is_reserved_domain`。原来 owner 2 的构造改为 `make_user_domain(2, module_id, local_id)`，分类改用 `is_skl_domain` / `is_user_domain`。owner `8..15` 现在是普通用户命名空间，不再保留。二进制布局和 descriptor 版本不变；这是以 0.3.0 发布的源码不兼容 API 修订。
 
 ## 静态错误域
 
@@ -108,7 +121,7 @@ EPCD_DEFINE_STATIC_DOMAIN(ExampleError,
     ::skl::epcd::make_skl_domain(0x001, 0x0001), "EXAMPLE", EXAMPLE_ERRORS);
 ```
 
-module ID 和 local ID 由所属模块选择，上面的值仅作示例；EPCD 只预留 SKL 掩码。
+module ID 和 local ID 由所属模块选择，上面的值仅作示例；EPCD 提供身份布局与构造辅助，不校验归属。
 
 宏会生成：
 

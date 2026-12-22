@@ -32,7 +32,7 @@ struct RichPayload final {
     const char *text;
 };
 
-constexpr skl::epcd::DomainId rich_domain = skl::epcd::domain::usr_party_begin + 77;
+constexpr skl::epcd::DomainId rich_domain = skl::epcd::make_user_domain(2, 0, 0) + 77;
 
 skl::epcd::DomainId rich_domain_id(const void *) noexcept { return rich_domain; }
 

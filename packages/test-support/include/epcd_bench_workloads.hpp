@@ -34,7 +34,7 @@
 
 namespace skl::epcd::test::workloads {
 
-inline constexpr skl::epcd::DomainId bench_domain = skl::epcd::domain::usr_party_begin + 0X123;
+inline constexpr skl::epcd::DomainId bench_domain = skl::epcd::make_user_domain(2, 0, 0) + 0X123;
 inline constexpr skl::epcd::ErrorValue bench_error_value = 42;
 
 #define EPCD_BENCH_ERROR_LIST(X) X(failure, 42, "benchmark failure", ::skl::epcd::GenericCondition::io_error)
@@ -249,7 +249,7 @@ struct RichPayload final {
     const char *text;
 };
 
-inline constexpr skl::epcd::DomainId rich_domain = skl::epcd::domain::usr_party_begin + 0X456;
+inline constexpr skl::epcd::DomainId rich_domain = skl::epcd::make_user_domain(2, 0, 0) + 0X456;
 inline RichPayload rich_payload{bench_error_value, "rich benchmark failure"};
 
 inline skl::epcd::DomainId rich_domain_id(const void *) noexcept { return rich_domain; }

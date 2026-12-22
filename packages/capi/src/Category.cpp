@@ -27,18 +27,18 @@ constexpr uint64_t domain_module_mask = 0X0FFF000000000000ULL;
 constexpr unsigned domain_owner_shift = 60;
 constexpr uint64_t owner_epcd = 0;
 constexpr uint64_t owner_skl = 1;
-constexpr uint64_t owner_usr = 2;
+constexpr uint64_t owner_user_begin = 2;
 
 constexpr uint64_t domain_owner(uint64_t id) noexcept { return (id & domain_owner_mask) >> domain_owner_shift; }
 constexpr bool valid_domain(uint64_t id) noexcept { return id != 0; }
 constexpr bool epcd_domain(uint64_t id) noexcept { return valid_domain(id) && domain_owner(id) == owner_epcd; }
 constexpr bool skl_domain(uint64_t id) noexcept { return valid_domain(id) && domain_owner(id) == owner_skl; }
-constexpr bool usr_domain(uint64_t id) noexcept { return valid_domain(id) && domain_owner(id) == owner_usr; }
+constexpr bool user_domain(uint64_t id) noexcept { return valid_domain(id) && domain_owner(id) >= owner_user_begin; }
 
 bool descriptor_valid(const epcd_domain_descriptor &descriptor) noexcept {
     return (epcd_domain(descriptor.domain) && descriptor.domain != EPCD_DOMAIN_STATUS)
         || skl_domain(descriptor.domain)
-        || usr_domain(descriptor.domain);
+        || user_domain(descriptor.domain);
 }
 
 void unknown_condition(epcd_domain_id *domain, epcd_error_value *value) noexcept {

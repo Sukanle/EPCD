@@ -29,12 +29,12 @@ namespace poly = ::skl::abix::poly;
 constexpr uint64_t domain_owner_mask = 0XF000000000000000ULL;
 constexpr unsigned domain_owner_shift = 60;
 constexpr uint64_t owner_skl = 1;
-constexpr uint64_t owner_usr = 2;
+constexpr uint64_t owner_user_begin = 2;
 
 bool allocatable_domain(uint64_t id) noexcept {
     if (id == 0) return false;
     const uint64_t owner = (id & domain_owner_mask) >> domain_owner_shift;
-    return owner == owner_skl || owner == owner_usr;
+    return owner == owner_skl || owner >= owner_user_begin;
 }
 
 struct Entry final {
@@ -137,7 +137,7 @@ epcd_category_status epcd_registry_add(epcd_registry *registry, const epcd_categ
 
     epcd_category_ref ref{};
     if (!epcd_category_ref_bind(&ref, registration->provider)) return EPCD_CATEGORY_INVALID_REGISTRATION;
-    if (control != nullptr && !allocatable_domain(ref.descriptor.domain)) return EPCD_CATEGORY_INVALID_REGISTRATION;
+    if (!allocatable_domain(ref.descriptor.domain)) return EPCD_CATEGORY_INVALID_REGISTRATION;
     if (control != nullptr && poly::module_state(*control) != poly::ModuleState::ACTIVE)
         return EPCD_CATEGORY_UNAVAILABLE;
 

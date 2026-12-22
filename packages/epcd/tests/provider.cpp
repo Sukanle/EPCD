@@ -31,7 +31,7 @@ namespace {
     X(timeout, 1, "Operation timed out", ::skl::epcd::GenericCondition::timed_out) \
     X(denied, 2, "Permission denied", ::skl::epcd::GenericCondition::permission_denied)
 
-EPCD_DEFINE_STATIC_DOMAIN(TestError, ::skl::epcd::domain::usr_party_begin, "TEST", TEST_ERROR_LIST);
+EPCD_DEFINE_STATIC_DOMAIN(TestError, ::skl::epcd::make_user_domain(2, 0, 0), "TEST", TEST_ERROR_LIST);
 
 void invalid_descriptor(const void *, ::skl::epcd::DomainDescriptor *out) noexcept { *out = {}; }
 
@@ -62,7 +62,7 @@ UTest static_category{
         const ErrorCategoryRef ref{category.provider()};
 
         expect(fatal(ref.valid()));
-        expect(fatal(ref.domain_id() == domain::usr_party_begin));
+        expect(fatal(ref.domain_id() == make_user_domain(2, 0, 0)));
         expect(fatal(ref.descriptor().version == domain_descriptor_version));
 
         char name[32] = {};
@@ -112,7 +112,7 @@ UTest describe{"describe rejects invalid errors and foreign domains", tag{"[prov
                    expect(fatal(ref.describe(Error{}, buffer, sizeof(buffer)) == 0));
                    expect(fatal(buffer[0] == 'x'));
 
-                   const Error foreign = make_error(domain::usr_party_begin + 1, 2);
+                   const Error foreign = make_error(make_user_domain(2, 0, 0) + 1, 2);
                    expect(fatal(ref.describe(foreign, buffer, sizeof(buffer)) == 0));
                    expect(fatal(buffer[0] == 'x'));
                }};

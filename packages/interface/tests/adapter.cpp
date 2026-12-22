@@ -17,6 +17,7 @@
 #include <SKL/EPCD/Macros.h>
 
 import std.compat;
+import skl.epcd;
 import skl.abix.error;
 import skl.abix.interface;
 import skl.abix.model;
@@ -34,7 +35,7 @@ namespace {
     X(timeout, 1, "Operation timed out", ::skl::epcd::GenericCondition::timed_out) \
     X(denied, 2, "Permission denied", ::skl::epcd::GenericCondition::permission_denied)
 
-EPCD_DEFINE_STATIC_DOMAIN(TestError, ::skl::epcd::domain::usr_party_begin, "TEST", TEST_ERROR_LIST);
+EPCD_DEFINE_STATIC_DOMAIN(TestError, ::skl::epcd::make_user_domain(2, 0, 0), "TEST", TEST_ERROR_LIST);
 
 }   // namespace
 
@@ -64,7 +65,7 @@ UTest binds{"ABIX proxy binds the provider ABI and dispatches every method", tag
                 expect(fatal(proxy.valid()));
 
                 const DomainDescriptor descriptor = proxy.descriptor();
-                expect(fatal(descriptor.domain == domain::usr_party_begin));
+                expect(fatal(descriptor.domain == make_user_domain(2, 0, 0)));
                 expect(fatal(descriptor.version == domain_descriptor_version));
 
                 char name[32] = {};
@@ -76,7 +77,7 @@ UTest binds{"ABIX proxy binds the provider ABI and dispatches every method", tag
                              == std::strlen("Operation timed out")));
                 expect(fatal(std::string(message) == "Operation timed out"));
 
-                expect(fatal(proxy.domain_id() == domain::usr_party_begin));
+                expect(fatal(proxy.domain_id() == make_user_domain(2, 0, 0)));
                 char described[64] = {};
                 expect(fatal(proxy.describe(make_error(TestError::denied), described, sizeof(described))
                              == std::strlen("Permission denied")));

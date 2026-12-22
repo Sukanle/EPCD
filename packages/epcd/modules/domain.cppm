@@ -30,16 +30,16 @@ import std.compat;
 //
 // DomainId layout (64 bits):
 //
-//   63..60   owner kind: 0 = EPCD, 1 = SKL ecosystem, 2 = user/plugin,
-//            8..15 = reserved
+//   63..60   owner: 0 = EPCD, 1 = SKL, 2..15 = user-defined namespaces
 //   59..48   module id: 12 bits, allocated by the owner, not by EPCD
 //   47..0    local domain id: 48 bits, owned by the module
 //
-// EPCD defines only this layout, the EPCD built-in domains and the SKL/user
-// masks. It does not define SKL module ids or SKL module error codes: each SKL
-// module owns its error table and allocates its own domain ids under the SKL
-// mask. The previous flat ranges and the current SKL error tables are archived
-// under tmp/skl-error-migration for migration.
+// EPCD defines only this layout, the EPCD built-in domains, and the structural
+// owner classification. It does not assign user owner values or define SKL
+// module ids: each owner namespace allocates its own module/local ids. Numeric
+// identity is intentional; EPCD does not authenticate the origin of an error.
+// The previous flat ranges and the current SKL error tables are archived under
+// tmp/skl-error-migration for migration.
 //
 // A released DomainId is permanent. Withdrawing one requires a new id, and a
 // registration that collides with an existing domain is an error rather than a
@@ -76,12 +76,10 @@ inline constexpr DomainId domain_module_max = 0X0FFF;
 
 inline constexpr DomainId owner_epcd = 0;
 inline constexpr DomainId owner_skl = 1;
-inline constexpr DomainId owner_usr = 2;
-inline constexpr DomainId owner_reserved = 8;
+inline constexpr DomainId owner_user_begin = 2;
+inline constexpr DomainId owner_user_end = 0XF;
 
 inline constexpr DomainId skl_domain_mask = owner_skl << domain_owner_shift;
-inline constexpr DomainId usr_domain_mask = owner_usr << domain_owner_shift;
-inline constexpr DomainId reserved_domain_mask = owner_reserved << domain_owner_shift;
 
 namespace domain {
 
@@ -99,13 +97,11 @@ inline constexpr DomainId status = 0X0000000000000005;
 
 inline constexpr DomainId builtin_end = 0X00000000000000FF;
 
-// EPCD reserves these masks for the owners. It does not allocate the module or
-// local ids inside them.
+// SKL owns this contiguous range. EPCD does not allocate its module or local
+// ids. The user owner namespaces are not represented by one mask: callers pass
+// the assigned owner value to make_user_domain.
 inline constexpr DomainId skl_party_begin = skl_domain_mask;
 inline constexpr DomainId skl_party_end = skl_domain_mask | domain_module_mask | domain_local_mask;
-inline constexpr DomainId usr_party_begin = usr_domain_mask;
-inline constexpr DomainId usr_party_end = usr_domain_mask | domain_module_mask | domain_local_mask;
-inline constexpr DomainId reserved_begin = reserved_domain_mask;
 
 }   // namespace domain
 
@@ -129,8 +125,12 @@ inline constexpr DomainId reserved_begin = reserved_domain_mask;
          | (local_id & domain_local_mask);
 }
 
-[[nodiscard]] constexpr DomainId make_usr_domain(uint16_t module_id, uint64_t local_id) noexcept {
-    return usr_domain_mask
+// Build a domain id inside a user-defined owner namespace. The factory keeps
+// accidental use of the EPCD/SKL owners out of normal construction; it is not
+// an ownership check or an authentication mechanism.
+[[nodiscard]] constexpr DomainId make_user_domain(DomainId owner, uint16_t module_id, uint64_t local_id) noexcept {
+    if (owner < owner_user_begin || owner > owner_user_end) return invalid_domain;
+    return (owner << domain_owner_shift)
          | ((static_cast<DomainId>(module_id) & domain_module_max) << domain_module_shift)
          | (local_id & domain_local_mask);
 }
@@ -143,24 +143,20 @@ inline constexpr DomainId reserved_begin = reserved_domain_mask;
     return is_epcd_domain(id) && domain_module(id) == 0 && domain_local(id) <= domain::builtin_end;
 }
 
-[[nodiscard]] constexpr bool is_skl_party_domain(DomainId id) noexcept {
+[[nodiscard]] constexpr bool is_skl_domain(DomainId id) noexcept {
     return is_valid_domain(id) && domain_owner(id) == owner_skl;
 }
 
-[[nodiscard]] constexpr bool is_usr_party_domain(DomainId id) noexcept {
-    return is_valid_domain(id) && domain_owner(id) == owner_usr;
+// True for every owner from 2 through 15. The owner value is an allocated
+// namespace, not a statement about who created the value.
+[[nodiscard]] constexpr bool is_user_domain(DomainId id) noexcept {
+    return is_valid_domain(id) && domain_owner(id) >= owner_user_begin;
 }
 
-// The high owner kinds are reserved for process-local or experimental
-// identities. Such a value is never persisted or compared across builds.
-[[nodiscard]] constexpr bool is_reserved_domain(DomainId id) noexcept {
-    return is_valid_domain(id) && domain_owner(id) >= owner_reserved;
-}
-
-// True for domains that may be handed to a registry. EPCD built-ins and the
-// reserved owner kinds are deliberately excluded.
+// True for domains that may be handed to a registry. EPCD-owned identities are
+// built in and are not registered as providers.
 [[nodiscard]] constexpr bool is_allocatable_domain(DomainId id) noexcept {
-    return is_skl_party_domain(id) || is_usr_party_domain(id);
+    return is_skl_domain(id) || is_user_domain(id);
 }
 
 // The descriptor a provider publishes for its domain. `interface_hash` is a
@@ -173,8 +169,9 @@ inline constexpr DomainId reserved_begin = reserved_domain_mask;
 // A contract change therefore does not silently rename the domain, and two
 // providers cannot claim one domain with different contracts.
 //
-// `is_valid()` accepts only the EPCD, SKL and USR owner kinds; reserved or
-// unassigned owner bits are not valid provider descriptors.
+// `is_valid()` checks the identity shape: every owner value is structurally
+// valid, except for the uninitialized domain and the Status discriminator.
+// Provider registration separately requires an allocatable domain.
 inline constexpr uint32_t domain_descriptor_version = 1;
 
 struct DomainDescriptor final {
@@ -184,9 +181,7 @@ struct DomainDescriptor final {
     uint32_t flags{};
 
     [[nodiscard]] constexpr bool is_valid() const noexcept {
-        return (is_epcd_domain(domain) && domain != domain::status)
-            || is_skl_party_domain(domain)
-            || is_usr_party_domain(domain);
+        return is_valid_domain(domain) && domain != domain::status;
     }
 
     friend constexpr bool operator==(const DomainDescriptor &lhs, const DomainDescriptor &rhs) noexcept {

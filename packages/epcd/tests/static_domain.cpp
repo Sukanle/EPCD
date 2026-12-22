@@ -31,14 +31,14 @@ namespace {
     X(timeout, 1, "Operation timed out", ::skl::epcd::GenericCondition::timed_out) \
     X(denied, 2, "Permission denied", ::skl::epcd::GenericCondition::permission_denied)
 
-EPCD_DEFINE_STATIC_DOMAIN(TestError, ::skl::epcd::domain::usr_party_begin, "TEST", TEST_ERROR_LIST);
+EPCD_DEFINE_STATIC_DOMAIN(TestError, ::skl::epcd::make_user_domain(2, 0, 0), "TEST", TEST_ERROR_LIST);
 
 }   // namespace
 
 using namespace skl::epcd;
 
 UTest tables{"static domain tables expose identity, names and messages", tag{"[static_domain]"}, [] {
-                 static_assert(TestError_domain.descriptor.domain == domain::usr_party_begin);
+                 static_assert(TestError_domain.descriptor.domain == make_user_domain(2, 0, 0));
                  static_assert(TestError_domain.descriptor.interface_hash == 0);
                  static_assert(TestError_domain.descriptor.version == domain_descriptor_version);
                  static_assert(TestError_domain.error_count == 2);
@@ -57,7 +57,7 @@ UTest errors_and_conditions{
     "static domain errors stay errors and conditions stay generic", tag{"[static_domain]"}, [] {
         constexpr Error error = make_error(TestError::timeout);
         static_assert(error.is_valid());
-        static_assert(error.domain == domain::usr_party_begin);
+        static_assert(error.domain == make_user_domain(2, 0, 0));
         static_assert(error.value == 1);
         static_assert(!Status{error}.ok());
         static_assert(Status::success().ok());
@@ -69,7 +69,7 @@ UTest typed{"typed static errors are small and erase at the boundary", tag{"[sta
                 constexpr auto typed = make_basic_error(TestError::timeout);
                 static_assert(sizeof(TestError_error) == sizeof(ErrorValue));
                 static_assert(sizeof(TestError_error) == 4);
-                static_assert(TestError_error::domain_id == domain::usr_party_begin);
+                static_assert(TestError_error::domain_id == make_user_domain(2, 0, 0));
                 static_assert(typed.is_valid());
                 static_assert(typed.value() == 1);
                 static_assert(typed.erase() == make_error(TestError::timeout));
@@ -98,7 +98,7 @@ UTest erased{"typed static errors erase to process-local erased errors", tag{"[s
                  const ErasedError erased = typed.erase_erased();
 
                  expect(fatal(erased.valid()));
-                 expect(fatal(erased.domain_id() == domain::usr_party_begin));
+                 expect(fatal(erased.domain_id() == make_user_domain(2, 0, 0)));
                  expect(fatal(erased.payload() == static_cast<ErasedPayload>(typed.value())));
 
                  char name[16] = {};

@@ -53,12 +53,37 @@ Source layout:
 - `Error` is a stable `{ DomainId, ErrorValue }` failure identity. It owns no category pointer, string or provider object and remains storable after plugin unload. An `Error` is always a failure: it has no `ok()` and no success sentinel; a default-constructed or zero-initialized value is an uninitialized failure.
 - A failure requires a non-zero domain other than `domain::status` and a non-zero value. `make_error(domain, 0)`, a missing domain and the status domain all normalize to the uninitialized failure, never to success.
 - Success belongs to `Status` / `Result<T>`: `Status{}` is an uninitialized failure and `Status::success()` is the only explicit success state. `Result<T>` carries either `T` or an `Error`. Success uses the reserved `domain::status` discriminant, so zero-initialization, a forgotten assignment and C ABI zero-fill all fail closed.
-- `DomainId` is a 64-bit mask layout: 4 owner bits, 12 module bits and 48 local bits. `0` is invalid. EPCD owns only its built-ins and reserves the SKL and user masks; SKL modules allocate their own module/local ids inside the SKL mask. EPCD does not maintain a module-ID registry; uniqueness is an SKL-wide convention. The reserved owner kinds are never portable identities.
+- `DomainId` is a 64-bit mask layout: 4 owner bits, 12 module bits and 48 local bits. `0` is invalid. Owner `0` is EPCD, owner `1` is SKL, and owners `2..15` are user-defined namespaces. EPCD does not assign specific user owners. Each namespace allocates its own module/local ids; uniqueness is an owner-wide convention. Numeric equality defines identity: EPCD records the identity and does not authenticate where an error came from.
 - EPCD does not define SKL module error tables. Each SKL module owns its codes, messages and condition mappings; EPCD provides only the identity protocol and the static-domain/provider machinery.
 - `GenericCondition` mirrors the `std::errc` condition set with frozen numeric values. It always belongs to `domain::condition`, which never depends on a provider being loaded.
 - Unknown or foreign conditions classify as `GenericCondition::unknown`; they are never silently treated as "no condition".
 - Cross-domain equivalence (`Error == ErrorCondition`) is not part of the value types: it requires a category mapping. `ErrorCategoryRef::equivalent` and the ABIX proxy provide it when a provider is available.
 - `DomainDescriptor::interface_hash` is a 64-bit compatibility tag, not ABIX's full 128-bit `InterfaceId`. The ABIX adapter validates the authoritative id and method signatures during binding; a static domain table uses zero.
+
+## DomainId layout
+
+```text
+63..60  owner: 0 = EPCD, 1 = SKL, 2..15 = user-defined
+59..48  module id: 12 bits, allocated by the owner namespace
+47..0   local domain id: 48 bits, allocated by the module
+```
+
+Factories and classification:
+
+```cpp
+skl::epcd::make_skl_domain(module_id, local_id);              // owner 1
+skl::epcd::make_user_domain(owner, module_id, local_id);      // owner 2..15
+skl::epcd::is_epcd_domain(id);
+skl::epcd::is_skl_domain(id);
+skl::epcd::is_user_domain(id);
+skl::epcd::is_allocatable_domain(id);                         // SKL and user owners
+```
+
+`make_user_domain` returns `invalid_domain` when the owner is outside `2..15`. This prevents accidental use of the EPCD/SKL namespaces in normal construction; it is not a security or provenance check. Owner assignments are ecosystem conventions, and identical numeric domain ids intentionally denote the same error identity.
+
+### Migration from 0.2.1
+
+`owner_usr`, `owner_reserved`, `usr_domain_mask`, `reserved_domain_mask`, `make_usr_domain`, `is_usr_party_domain`, `is_skl_party_domain` and `is_reserved_domain` are removed. Replace owner-2 construction with `make_user_domain(2, module_id, local_id)` and use `is_skl_domain` / `is_user_domain` for classification. Owners `8..15` are now ordinary user namespaces, not reserved values. The binary layout and descriptor version are unchanged; this is a source-breaking API revision released as 0.3.0.
 
 ## Static domains
 
@@ -75,7 +100,7 @@ EPCD_DEFINE_STATIC_DOMAIN(ExampleError,
     ::skl::epcd::make_skl_domain(0x001, 0x0001), "EXAMPLE", EXAMPLE_ERRORS);
 ```
 
-The module id and local id are chosen by the owning module; the values above are illustrative. EPCD only reserves the SKL mask. This generates `ExampleError`, `ExampleError_domain`, and typed `make_error` / `default_condition` / `message` / `to_string` / `find_error` overloads. A table value cannot be zero: the macro rejects it with a `static_assert` because zero is reserved for `Status` success. The messages are untranslated English fallbacks; localized text belongs to SICU. Unknown codes map to `unknown`, never to `none`.
+The module id and local id are chosen by the owning module; the values above are illustrative. EPCD supplies the identity layout and its factories, not ownership verification. This generates `ExampleError`, `ExampleError_domain`, and typed `make_error` / `default_condition` / `message` / `to_string` / `find_error` overloads. A table value cannot be zero: the macro rejects it with a `static_assert` because zero is reserved for `Status` success. The messages are untranslated English fallbacks; localized text belongs to SICU. Unknown codes map to `unknown`, never to `none`.
 
 ### Typed / erased layering
 

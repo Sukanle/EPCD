@@ -48,12 +48,12 @@ namespace poly = skl::abix::poly;
     X(seventh, 7, "feature failure 7", GenericCondition::not_supported)         \
     X(eighth, 8, "feature failure 8", GenericCondition::unknown)
 
-EPCD_DEFINE_STATIC_DOMAIN(FeatureError, ::skl::epcd::domain::usr_party_begin + 0X321, "FEATURE", FEATURE_ERRORS);
+EPCD_DEFINE_STATIC_DOMAIN(FeatureError, ::skl::epcd::make_user_domain(2, 0, 0) + 0X321, "FEATURE", FEATURE_ERRORS);
 
 inline constexpr ErrorValue last_value = static_cast<ErrorValue>(FeatureError::eighth);
 inline constexpr Error feature_error = make_error(FeatureError::first);
 inline constexpr ErrorCondition feature_condition = make_condition(GenericCondition::io_error);
-inline constexpr DomainId unregistered_domain = ::skl::epcd::domain::usr_party_begin + 0X322;
+inline constexpr DomainId unregistered_domain = ::skl::epcd::make_user_domain(2, 0, 0) + 0X322;
 inline constexpr auto feature_concrete_type = skl::abix::model::canonical_type_id("EPCD.FeatureCategory");
 
 const StaticCategory &feature_category() {

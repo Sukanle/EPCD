@@ -17,6 +17,7 @@
 #include <SKL/EPCD/Macros.h>
 
 import std.compat;
+import skl.epcd;
 import skl.abix.interface;
 import skl.epcd.interface;
 import mcpplibs.mtest;
@@ -32,15 +33,17 @@ namespace {
     X(timeout, 1, "Operation timed out", ::skl::epcd::GenericCondition::timed_out) \
     X(denied, 2, "Permission denied", ::skl::epcd::GenericCondition::permission_denied)
 
-EPCD_DEFINE_STATIC_DOMAIN(TestError, ::skl::epcd::domain::usr_party_begin, "TEST", TEST_ERROR_LIST);
+EPCD_DEFINE_STATIC_DOMAIN(TestError, ::skl::epcd::make_user_domain(2, 0, 0), "TEST", TEST_ERROR_LIST);
 
 #define TEST_ERROR2_LIST(X) X(other, 1, "Other error", ::skl::epcd::GenericCondition::io_error)
 
-EPCD_DEFINE_STATIC_DOMAIN(TestError2, ::skl::epcd::domain::usr_party_begin + 1, "TEST2", TEST_ERROR2_LIST);
+EPCD_DEFINE_STATIC_DOMAIN(TestError2, ::skl::epcd::make_user_domain(2, 0, 0) + 1, "TEST2", TEST_ERROR2_LIST);
 
-EPCD_DEFINE_STATIC_DOMAIN(ReservedError, ::skl::epcd::domain::reserved_begin, "RESERVED", TEST_ERROR2_LIST);
+EPCD_DEFINE_STATIC_DOMAIN(UserOwnerError, ::skl::epcd::make_user_domain(3, 0, 0), "USER3", TEST_ERROR2_LIST);
 
-constexpr skl::epcd::DomainId blocking_domain = ::skl::epcd::domain::usr_party_begin + 2;
+EPCD_DEFINE_STATIC_DOMAIN(Owner15Error, ::skl::epcd::make_user_domain(15, 0, 0), "USER15", TEST_ERROR2_LIST);
+
+constexpr skl::epcd::DomainId blocking_domain = ::skl::epcd::make_user_domain(2, 0, 0) + 2;
 
 struct BlockingState final {
     std::atomic<bool> entered{false};
@@ -106,13 +109,13 @@ UTest static_registration{
 
         expect(fatal(registry.add_static(TestError_domain) == CategoryStatus::ok));
         expect(fatal(registry.size() == 1));
-        expect(fatal(registry.contains(domain::usr_party_begin)));
+        expect(fatal(registry.contains(make_user_domain(2, 0, 0))));
 
         CategoryHandle handle;
-        expect(fatal(registry.acquire(domain::usr_party_begin, handle) == CategoryStatus::ok));
+        expect(fatal(registry.acquire(make_user_domain(2, 0, 0), handle) == CategoryStatus::ok));
         expect(fatal(handle.valid()));
         expect(fatal(handle.module_instance_id() == skl::abix::poly::INVALID_MODULE_INSTANCE));
-        expect(fatal(handle.domain_id() == domain::usr_party_begin));
+        expect(fatal(handle.domain_id() == make_user_domain(2, 0, 0)));
 
         char message[64] = {};
         expect(fatal(handle.message(static_cast<ErrorValue>(TestError::timeout), message, sizeof(message))
@@ -143,18 +146,18 @@ UTest remove_registration{
         expect(fatal(registry.add(registration) == CategoryStatus::ok));
 
         CategoryHandle first;
-        expect(fatal(registry.acquire(domain::usr_party_begin, first) == CategoryStatus::ok));
+        expect(fatal(registry.acquire(make_user_domain(2, 0, 0), first) == CategoryStatus::ok));
         expect(fatal(first.valid()));
         expect(fatal(skl::abix::poly::module_lease_count(control) == 1));
         expect(fatal(first.module_instance_id() == control.id));
         expect(fatal(first.instance_id() != 0));
 
-        expect(fatal(registry.remove(domain::usr_party_begin, first.instance_id() + 1) == CategoryStatus::not_found));
-        expect(fatal(registry.remove(domain::usr_party_begin, first.instance_id()) == CategoryStatus::ok));
-        expect(fatal(!registry.contains(domain::usr_party_begin)));
+        expect(fatal(registry.remove(make_user_domain(2, 0, 0), first.instance_id() + 1) == CategoryStatus::not_found));
+        expect(fatal(registry.remove(make_user_domain(2, 0, 0), first.instance_id()) == CategoryStatus::ok));
+        expect(fatal(!registry.contains(make_user_domain(2, 0, 0))));
 
         CategoryHandle denied;
-        expect(fatal(registry.acquire(domain::usr_party_begin, denied) == CategoryStatus::not_found));
+        expect(fatal(registry.acquire(make_user_domain(2, 0, 0), denied) == CategoryStatus::not_found));
         expect(fatal(!denied.valid()));
 
         char message[64] = {};
@@ -179,8 +182,8 @@ UTest remove_module{"remove_module removes all domains owned by one module insta
 
                         expect(fatal(registry.remove_module(control.id) == 2));
                         expect(fatal(registry.size() == 0));
-                        expect(fatal(!registry.contains(domain::usr_party_begin)));
-                        expect(fatal(!registry.contains(domain::usr_party_begin + 1)));
+                        expect(fatal(!registry.contains(make_user_domain(2, 0, 0))));
+                        expect(fatal(!registry.contains(make_user_domain(2, 0, 0) + 1)));
                         expect(fatal(registry.remove_module(control.id) == 0));
                     }};
 
@@ -193,14 +196,14 @@ UTest draining{"a draining module refuses new acquisitions", tag{"[registry][unl
                    expect(fatal(registry.add({category.provider(), &control}) == CategoryStatus::ok));
 
                    CategoryHandle handle;
-                   expect(fatal(registry.acquire(domain::usr_party_begin, handle) == CategoryStatus::ok));
+                   expect(fatal(registry.acquire(make_user_domain(2, 0, 0), handle) == CategoryStatus::ok));
                    expect(fatal(skl::abix::poly::module_lease_count(control) == 1));
 
                    expect(fatal(begin_unload(control)));
                    expect(fatal(!wait_for_idle(control)));
 
                    CategoryHandle denied;
-                   expect(fatal(registry.acquire(domain::usr_party_begin, denied) == CategoryStatus::unavailable));
+                   expect(fatal(registry.acquire(make_user_domain(2, 0, 0), denied) == CategoryStatus::unavailable));
                    expect(fatal(!denied.valid()));
 
                    handle = CategoryHandle{};
@@ -268,8 +271,20 @@ UTest invalid{
         const StaticCategory core_category{CoreError_domain};
         expect(fatal(registry.add({core_category.provider(), &control}) == CategoryStatus::invalid_registration));
 
-        expect(fatal(registry.add_static(ReservedError_domain) == CategoryStatus::invalid_registration));
+        expect(fatal(registry.add_static(CoreError_domain) == CategoryStatus::invalid_registration));
     }};
+
+UTest user_owner_domains{"static providers may use any user owner namespace", tag{"[registry][user_owner]"}, [] {
+                             CategoryRegistry<8> registry;
+                             expect(fatal(registry.add_static(UserOwnerError_domain) == CategoryStatus::ok));
+                             expect(fatal(registry.add_static(Owner15Error_domain) == CategoryStatus::ok));
+                             expect(fatal(registry.contains(::skl::epcd::make_user_domain(3, 0, 0))));
+                             expect(fatal(registry.contains(::skl::epcd::make_user_domain(15, 0, 0))));
+
+                             // Numeric identity is intentional: two owners are distinct namespaces, not
+                             // provenance claims checked by EPCD.
+                             expect(fatal(!registry.contains(::skl::epcd::make_user_domain(4, 0, 0))));
+                         }};
 
 UTest describe{
     "describe uses a live provider and falls back to numeric format", tag{"[registry][describe]"}, [] {
@@ -285,12 +300,12 @@ UTest describe{
         expect(fatal(registry.describe(code, buffer, sizeof(buffer)) == std::strlen("Operation timed out")));
         expect(fatal(std::string(buffer) == "Operation timed out"));
 
-        const Error unknown = make_error(domain::usr_party_begin, 99);
+        const Error unknown = make_error(make_user_domain(2, 0, 0), 99);
         expect(fatal(
             registry.describe(unknown, buffer, sizeof(buffer)) == std::strlen("domain 0x2000000000000000 code 99")));
         expect(fatal(std::string(buffer) == "domain 0x2000000000000000 code 99"));
 
-        expect(fatal(registry.remove(domain::usr_party_begin) == CategoryStatus::ok));
+        expect(fatal(registry.remove(make_user_domain(2, 0, 0)) == CategoryStatus::ok));
         expect(
             fatal(registry.describe(code, buffer, sizeof(buffer)) == std::strlen("domain 0x2000000000000000 code 1")));
         expect(fatal(std::string(buffer) == "domain 0x2000000000000000 code 1"));
@@ -305,11 +320,11 @@ UTest capacity{"capacity is enforced without overwriting a live entry", tag{"[re
                    expect(fatal(registry.add_static(TestError_domain) == CategoryStatus::ok));
                    expect(fatal(registry.add_static(TestError2_domain) == CategoryStatus::capacity_exceeded));
                    expect(fatal(registry.size() == 1));
-                   expect(fatal(registry.contains(domain::usr_party_begin)));
+                   expect(fatal(registry.contains(make_user_domain(2, 0, 0))));
                }};
 
 UTest format{"format_error_code follows the text-buffer contract", tag{"[registry][format]"}, [] {
-                 const Error code = make_error(domain::usr_party_begin, -7);
+                 const Error code = make_error(make_user_domain(2, 0, 0), -7);
                  char exact[64] = {};
                  const auto required = format_error_code(code, exact, sizeof(exact));
                  expect(fatal(required == std::strlen("domain 0x2000000000000000 code -7")));
