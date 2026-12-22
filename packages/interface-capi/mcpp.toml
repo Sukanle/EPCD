@@ -1,7 +1,7 @@
 [package]
 namespace = "skl.epcd"
 name = "interface-capi"
-version = "0.2.1"
+version = "0.3.0"
 description = "EPCD stable C ABI implementation: domain registry and category handles"
 license = "Apache-2.0"
 standard = "c++23"
@@ -13,7 +13,7 @@ c_standard = "c23"
 defines = ["EPCD_CABI_BUILDING=1"]
 
 [dependencies]
-skl.epcd.capi = "0.2.1"
+skl.epcd.capi = "0.3.0"
 skl.abix.interface = "0.7.1"
 
 [targets.interface-capi]
