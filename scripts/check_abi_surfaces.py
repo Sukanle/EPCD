@@ -13,17 +13,18 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import ctypes
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-CAPI_LIBS = (
-    "libcapi.so",
-    "libinterface-capi.so",
-)
+# Library name -> package directory below target/<target>/<profile>/bin/.
+# mcpp 2026.12.29.1 places each package's products in its own directory.
+CAPI_LIBS = {
+    "libcapi.so": "capi",
+    "libinterface-capi.so": "interface-capi",
+}
 
 CXX_SYMBOL = re.compile(r"^_Z[A-Za-z0-9_]*skl")
 
@@ -39,22 +40,53 @@ def dynamic_symbols(path: Path) -> set[str]:
 
 
 def load_only(path: Path) -> str | None:
-    try:
-        ctypes.CDLL(str(path), mode=os.RTLD_NOW)
+    # The products of a build live in target/<target>/<profile>/bin/<package>/;
+    # dependency shared libraries are staged beside them for tests, or stay in
+    # the engine's target/.build/*/bin/. Make both visible to the loader while
+    # checking the C ABI library itself.
+    search_dirs = [path.parent]
+    search_dirs.extend(p for p in path.parent.parent.iterdir() if p.is_dir())
+    search_dirs.extend(p for p in Path("target").glob(".build/*/bin") if p.is_dir())
+    env = os.environ.copy()
+    existing = env.get("LD_LIBRARY_PATH")
+    entries = [str(p) for p in search_dirs]
+    if existing:
+        entries.append(existing)
+    env["LD_LIBRARY_PATH"] = os.pathsep.join(entries)
+    probe = "import ctypes, os, sys; ctypes.CDLL(sys.argv[1], mode=os.RTLD_NOW)"
+    completed = subprocess.run(
+        [sys.executable, "-c", probe, str(path)],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    if completed.returncode == 0:
         return None
-    except OSError as exc:
-        return str(exc)
+    lines = [line for line in completed.stderr.splitlines() if line.strip()]
+    return lines[-1] if lines else "RTLD_NOW failed"
+
+
+def has_capi_libs(bin_dir: Path) -> bool:
+    if all((bin_dir / pkg / name).is_file() for name, pkg in CAPI_LIBS.items()):
+        return True
+    # Older mcpp layouts placed the shared libraries directly in bin/.
+    return all((bin_dir / name).is_file() for name in CAPI_LIBS)
 
 
 def find_bin_dir() -> Path:
     candidates = sorted(
-        (p for p in Path("target").glob("*/[0-9a-f]*/bin") if (p / CAPI_LIBS[0]).is_file()),
+        (p for p in Path("target").glob("*/*/bin") if not p.parts[1].startswith(".") and has_capi_libs(p)),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
     if not candidates:
-        raise SystemExit("no target/<triple>/<fingerprint>/bin directory with EPCD C ABI libraries found")
+        raise SystemExit("no target/<triple>/<profile>/bin directory with EPCD C ABI libraries found")
     return candidates[0]
+
+
+def library_path(bin_dir: Path, name: str) -> Path:
+    packaged = bin_dir / CAPI_LIBS[name] / name
+    return packaged if packaged.is_file() else bin_dir / name
 
 
 def main() -> int:
@@ -66,7 +98,7 @@ def main() -> int:
 
     failures: list[str] = []
     for name in CAPI_LIBS:
-        lib = bin_dir / name
+        lib = library_path(bin_dir, name)
         if not lib.is_file():
             failures.append(f"{name}: library not found in {bin_dir}")
             continue

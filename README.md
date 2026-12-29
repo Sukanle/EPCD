@@ -182,7 +182,7 @@ Serialization must write the named fields, not the object representation, so tai
 
 ## Build
 
-`mcpp` 2026.12.20.1 or newer (a C++23 module toolchain) is required for Form A archive path dependencies. ABIX 0.7.1 and MICS 0.1.2 are resolved from the mcpp index by default, so no sibling checkout is needed:
+`mcpp` 2026.12.29.1 or newer (a C++23 module toolchain) is required for Form A archive path dependencies and the root-owned `cxx_runtime` contract. ABIX 0.7.1 and MICS 0.1.3 are resolved from the mcpp index by default, so no sibling checkout is needed:
 
 ```sh
 mcpp build --workspace
@@ -235,6 +235,17 @@ EPCD_DEFINE_STATIC_DOMAIN(ExampleError,
 ### Runtime profile
 
 The mcpp line defaults to the stl profile and keeps module interfaces exception-neutral. `SKL_EPCD_PROFILE_C` (the tagged-union `Result<T>` branch) and `-fno-exceptions` / `-fno-rtti` are separate low-level variant builds: every component in one build tree uses the same profile and the variant is not mixed with the default mtest matrix.
+
+### C++ runtime contract
+
+The shared C ABI libraries deliberately state no `cxx_runtime`. Since mcpp 2026.12.29.1 the key is read from the build root (mcpp#1168): a program states the contract for every shared library it loads, while a library's own statement only applies when the library itself is the root of a build. A macOS consumer that shares the system libc++ with EPCD states it once for the whole build:
+
+```toml
+[target.'cfg(os = "macos")']
+cxx_runtime = "host-coupled"
+```
+
+On platforms where the format default applies, the same EPCD shared library is built self-contained, toolchain-coupled or host-coupled according to the consuming root, not according to a contract baked into the library manifest.
 
 ### C ABI example
 

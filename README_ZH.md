@@ -241,7 +241,7 @@ remove(domain) → begin_unload → wait_for_idle
 
 ## 构建
 
-需要 `mcpp` 2026.12.20.1 或更新版本（C++23 模块工具链）；Form A 归档内的路径依赖依赖该版本的修复。ABIX 0.7.1 与 MICS 0.1.2 默认从 mcpp 包索引解析，无需并排检出其他仓库：
+需要 `mcpp` 2026.12.29.1 或更新版本（C++23 模块工具链）；Form A 归档内的路径依赖依赖该版本的修复，`cxx_runtime` 由构建根决定也依赖该版本。ABIX 0.7.1 与 MICS 0.1.3 默认从 mcpp 包索引解析，无需并排检出其他仓库：
 
 ```sh
 mcpp build --workspace
@@ -294,6 +294,17 @@ EPCD_DEFINE_STATIC_DOMAIN(ExampleError,
 ### 运行时 profile
 
 mcpp 主线默认使用 stl profile，模块接口保持异常中立。`SKL_EPCD_PROFILE_C` （`Result<T>` 的 tagged union 分支）和 `-fno-exceptions` / `-fno-rtti` 属于独立的底层变体构建：同一构建树中的 ABIX 与 EPCD 必须使用同一 profile，且不与 mtest 默认矩阵混用。
+
+### C++ 运行时契约
+
+共享 C ABI 库故意不声明 `cxx_runtime`。自 mcpp 2026.12.29.1 起，该键只从构建根读取（mcpp#1168）：程序声明它加载的所有共享库的契约，库自身的声明只在该库作为构建根时生效。在 macOS 上与 EPCD 共享系统 libc++ 的消费方只需为整个构建声明一次：
+
+```toml
+[target.'cfg(os = "macos")']
+cxx_runtime = "host-coupled"
+```
+
+在适用格式默认值的平台上，同一份 EPCD 共享库会按消费方根契约构建为 self-contained、toolchain-coupled 或 host-coupled，而不是按写死在库清单里的契约构建。
 
 ### C ABI 示例
 

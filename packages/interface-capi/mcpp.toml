@@ -1,13 +1,14 @@
 [package]
 namespace = "skl.epcd"
 name = "interface-capi"
-version = "0.3.0"
+version = "0.3.1"
 description = "EPCD stable C ABI implementation: domain registry and category handles"
 license = "Apache-2.0"
 standard = "c++23"
 
 [build]
-cxx_runtime = { shared = "self-contained" }
+# cxx_runtime is owned by the root of the build (mcpp#1168): a program states
+# the contract for every shared library it loads; a library declares none.
 sources = ["src/*.cpp"]
 c_standard = "c23"
 defines = ["EPCD_CABI_BUILDING=1"]

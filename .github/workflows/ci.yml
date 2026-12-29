@@ -29,10 +29,12 @@ concurrency:
 
 env:
     # Pin xlings so the installer skips the GitHub/GitCode release API probe.
-    XLINGS_VERSION: "2026.12.5.3"
+    # mcpp 2026.12.29.1 links libxlings 2026.12.29.1.
+    XLINGS_VERSION: "2026.12.29.1"
     # ABIX 0.7.1 requires mcpp >= 2026.12.13.1; Form A path dependencies in
     # multi-package archives require the #1098 fix from mcpp 2026.12.20.1.
-    MCPP_VERSION: "2026.12.22.2"
+    # The root-owned cxx_runtime contract (#1168) needs mcpp 2026.12.29.1.
+    MCPP_VERSION: "2026.12.29.1"
     CONCURRENT_COMPILES: ${{ inputs.concurrent_compiles }}
 
 jobs:
@@ -110,10 +112,15 @@ jobs:
             - name: Test
               shell: pwsh
               run: |
-                  # Windows has no rpath. Put every selected output directory on
-                  # PATH so the test programs find the C ABI DLLs and their
-                  # test-time library dependencies.
-                  $bins = @(Get-ChildItem target\x86_64-windows-msvc -Directory -Recurse -Filter bin -ErrorAction SilentlyContinue |
+                  # Windows has no rpath. Put the product directories on PATH so
+                  # the test programs find the C ABI DLLs and their test-time
+                  # library dependencies. mcpp places each package's products
+                  # under target/<target>/<profile>/bin/<package>/.
+                  $binRoot = "target\x86_64-windows-msvc\dev\bin"
+                  if (-not (Test-Path $binRoot)) {
+                    throw "no product directory found at $binRoot"
+                  }
+                  $bins = @((Resolve-Path $binRoot).Path) + @(Get-ChildItem $binRoot -Directory -ErrorAction SilentlyContinue |
                       Select-Object -ExpandProperty FullName)
                   if (-not $bins) {
                     throw "no target bin directories found"
