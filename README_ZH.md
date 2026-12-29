@@ -241,7 +241,7 @@ remove(domain) → begin_unload → wait_for_idle
 
 ## 构建
 
-需要 `mcpp` 2026.12.29.1 或更新版本（C++23 模块工具链）；Form A 归档内的路径依赖依赖该版本的修复，`cxx_runtime` 由构建根决定也依赖该版本。ABIX 0.7.1 与 MICS 0.1.3 默认从 mcpp 包索引解析，无需并排检出其他仓库：
+需要 `mcpp` 2026.12.29.1 或更新版本（C++23 模块工具链）；Form A 归档内的路径依赖依赖该版本的修复，`cxx_runtime` 由构建根决定也依赖该版本。ABIX 0.7.1 与 MICS 0.1.2 默认从 mcpp 包索引解析，无需并排检出其他仓库：
 
 ```sh
 mcpp build --workspace

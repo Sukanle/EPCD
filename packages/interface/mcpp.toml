@@ -19,7 +19,7 @@ c_standard = "c23"
 skl.epcd.capi = { path = "../capi" }
 skl.epcd.interface-capi = { path = "../interface-capi" }
 skl.abix.interface = "0.7.1"
-skl.mics = "0.1.3"
+skl.mics = "0.1.2"
 
 [dev-dependencies]
 skl.epcd.test.support = { path = "../test-support" }
